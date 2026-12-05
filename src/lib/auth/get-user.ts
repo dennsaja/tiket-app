@@ -10,6 +10,7 @@ export interface UnifiedUser {
   name: string;
   email: string;
   role: string;
+  avatarUrl?: string | null;
 }
 
 /**
@@ -21,9 +22,9 @@ export async function getAuthUser(req: NextRequest): Promise<UnifiedUser | null>
   // 1. Check Mobile Bearer Token
   const mobileUser = await getMobileUserFromRequest(req);
   if (mobileUser) {
-    const current = await db.query.users.findFirst({ where: eq(users.id, mobileUser.id) });
+    const current = await db.query.users.findFirst({ where: eq(users.id, mobileUser.id), columns: { id: true, name: true, email: true, role: true, avatarUrl: true, isActive: true, deletedAt: true } });
     if (!current || !current.isActive || current.deletedAt) return null;
-    return { id: current.id, name: current.name, email: current.email, role: current.role };
+    return { id: current.id, name: current.name, email: current.email, role: current.role, avatarUrl: current.avatarUrl };
   }
   if (req.headers.has("authorization")) return null;
 
@@ -34,6 +35,7 @@ export async function getAuthUser(req: NextRequest): Promise<UnifiedUser | null>
       id: session.user.id,
       name: session.user.name || "User",
       email: session.user.email || "",
+      avatarUrl: session.user.image,
       role: (session.user as any).role || "user",
     };
   }

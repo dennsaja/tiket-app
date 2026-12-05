@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { errorResponse } from "@/lib/api/helpers";
 import { notificationBus } from "@/lib/notifications/bus";
 import { parseCoordinates, resolveCoordinatesAsync } from "@/lib/utils/geo";
-import { getMobileUserFromRequest } from "@/lib/auth/mobile";
+import { getAuthUser } from "@/lib/auth/get-user";
 import { z } from "zod";
 
 const ACTIVE_STATUSES = ["assigned", "accepted", "on_site", "in_progress"] as const;
@@ -67,9 +67,7 @@ async function findActiveTicketId(userId: string): Promise<string | null> {
 
 // POST /api/technicians/location — technician pushes a GPS ping (single or offline batch)
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  const mobileUser = !session?.user ? await getMobileUserFromRequest(req) : null;
-  const currentUser = session?.user || mobileUser;
+  const currentUser = await getAuthUser(req);
 
   if (!currentUser) {
     console.warn(
@@ -167,9 +165,7 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/technicians/location — technician stops sharing location
 export async function DELETE(req: NextRequest) {
-  const session = await auth();
-  const mobileUser = !session?.user ? await getMobileUserFromRequest(req) : null;
-  const currentUser = session?.user || mobileUser;
+  const currentUser = await getAuthUser(req);
 
   if (!currentUser) return errorResponse("Unauthorized", 401);
 

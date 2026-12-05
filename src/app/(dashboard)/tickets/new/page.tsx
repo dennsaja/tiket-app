@@ -102,48 +102,48 @@ export default function NewTicketPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Dynamic spec states for each type
+  // Dynamic spec states for each type (clean empty production defaults — no dummy values)
   const [psbData, setPsbData] = React.useState({
-    bandwidth: "50 Mbps",
-    ontModel: "ZTE F609",
+    bandwidth: "",
+    ontModel: "",
     odpCode: "",
     odpPort: "",
-    cableLength: "75m",
+    cableLength: "",
     scheduledAt: "",
     ontSerialNumber: "",
     notes: "",
   });
 
   const [infraData, setInfraData] = React.useState({
-    issueType: "Redaman Tinggi / LOS",
-    rxPower: "-32 dBm",
+    issueType: "",
+    rxPower: "",
     affectedLocation: "",
     pppoeAccount: "",
-    affectedDevice: "ONT / Dropcore",
+    affectedDevice: "",
     notes: "",
   });
 
   const [cctvInstallData, setCctvInstallData] = React.useState({
-    cameraCount: "4 Titik",
-    cameraType: "IP Camera 2MP Full HD (PoE)",
-    recorderType: "NVR 8 Channel + HDD 2TB",
-    cableType: "Kabel LAN Cat6 + PoE Switch",
-    locationScope: "Indoor & Outdoor",
+    cameraCount: "",
+    cameraType: "",
+    recorderType: "",
+    cableType: "",
+    locationScope: "",
     scheduledAt: "",
     notes: "",
   });
 
   const [cctvRepairData, setCctvRepairData] = React.useState({
-    symptom: "Kamera Mati / Blank",
-    troubledCameras: "Kamera 2 (Pintu Utama)",
-    deviceModel: "Hikvision / Dahua",
+    symptom: "",
+    troubledCameras: "",
+    deviceModel: "",
     notes: "",
   });
 
   const [maintenanceData, setMaintenanceData] = React.useState({
-    scope: "Pembersihan Rack & Audit Redaman OTB/ODP",
-    period: "Rutin Bulanan",
-    targetLocations: "Data Center & ODC Utama",
+    scope: "",
+    period: "",
+    targetLocations: "",
     notes: "",
   });
 
@@ -607,14 +607,27 @@ export default function NewTicketPage() {
               </div>
 
               <div>
-                <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  User PPPoE / No Pelanggan
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    User PPPoE / No Pelanggan
+                  </label>
+                  <a
+                    href={`/diagnostics${infraData.pppoeAccount.trim() ? `?q=${encodeURIComponent(infraData.pppoeAccount.trim())}` : ""}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Cek Redaman &rarr;
+                  </a>
+                </div>
                 <input
                   type="text"
                   value={infraData.pppoeAccount}
                   onChange={(e) => setInfraData({ ...infraData, pppoeAccount: e.target.value })}
                   placeholder="Contoh: user_budi_01 / CUST-9821"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   className="mt-1 w-full rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs shadow-xs focus:border-black focus:outline-hidden dark:border-zinc-800 dark:bg-zinc-950 dark:focus:border-white"
                 />
               </div>

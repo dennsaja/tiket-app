@@ -766,6 +766,189 @@ object ApiClient {
             }
         }
 
+    private fun JSONObject.optNullableDouble(key: String): Double? {
+        if (!has(key) || isNull(key)) return null
+        val v = optDouble(key, Double.NaN)
+        return if (v.isNaN() || v.isInfinite()) null else v
+    }
+
+    private fun JSONObject.optNullableInt(key: String): Int? {
+        if (!has(key) || isNull(key)) return null
+        return runCatching { getInt(key) }.getOrNull()
+    }
+
+    private fun JSONObject.optNullableLong(key: String): Long? {
+        if (!has(key) || isNull(key)) return null
+        return runCatching { getLong(key) }.getOrNull()
+    }
+
+    fun parseCpeLinkedTicket(o: JSONObject): CpeLinkedTicketData = CpeLinkedTicketData(
+        id = o.optString("id"),
+        ticketNumber = o.optInt("ticketNumber"),
+        title = o.optString("title"),
+        status = o.optString("status", "open"),
+        reporterName = o.optNullableString("reporterName"),
+        pppoeAccount = o.optNullableString("pppoeAccount"),
+        ontSerialNumber = o.optNullableString("ontSerialNumber")
+    )
+
+    fun parseCpeDevice(o: JSONObject): CpeDeviceData {
+        val opt = o.optJSONObject("optical") ?: JSONObject()
+        val optical = CpeOpticalData(
+            rxPowerDbm = opt.optNullableDouble("rxPowerDbm"),
+            txPowerDbm = opt.optNullableDouble("txPowerDbm"),
+            oltRxPowerDbm = opt.optNullableDouble("oltRxPowerDbm"),
+            temperatureC = opt.optNullableDouble("temperatureC"),
+            voltageV = opt.optNullableDouble("voltageV"),
+            biasCurrentMa = opt.optNullableDouble("biasCurrentMa"),
+            health = opt.optString("health", "unknown"),
+            healthLabel = opt.optString("healthLabel", "Belum Terbaca")
+        )
+
+        val wanObj = o.optJSONObject("wan") ?: JSONObject()
+        val ifacesArr = wanObj.optJSONArray("interfaces") ?: JSONArray()
+        val ifaces = (0 until ifacesArr.length()).mapNotNull { idx ->
+            val item = ifacesArr.optJSONObject(idx) ?: return@mapNotNull null
+            CpeWanInterfaceData(
+                name = item.optString("name", "WAN"),
+                connectionType = item.optString("connectionType", "PPPoE"),
+                status = item.optString("status", "Unknown"),
+                pppoeUsername = item.optNullableString("pppoeUsername"),
+                ipv4 = item.optNullableString("ipv4"),
+                ipv6 = item.optNullableString("ipv6"),
+                macAddress = item.optNullableString("macAddress"),
+                vlanId = item.optNullableInt("vlanId"),
+                uptimeSeconds = item.optNullableLong("uptimeSeconds")
+            )
+        }
+        val wan = CpeWanData(
+            pppoeUsername = wanObj.optNullableString("pppoeUsername"),
+            connectionType = wanObj.optNullableString("connectionType"),
+            status = wanObj.optNullableString("status"),
+            ipv4 = wanObj.optNullableString("ipv4"),
+            ipv6 = wanObj.optNullableString("ipv6"),
+            macAddress = wanObj.optNullableString("macAddress"),
+            vlanId = wanObj.optNullableInt("vlanId"),
+            gateway = wanObj.optNullableString("gateway"),
+            dnsServers = wanObj.optNullableString("dnsServers"),
+            uptimeSeconds = wanObj.optNullableLong("uptimeSeconds"),
+            interfaces = ifaces
+        )
+
+        val ssidsArr = o.optJSONArray("ssids") ?: JSONArray()
+        val ssids = (0 until ssidsArr.length()).mapNotNull { idx ->
+            val s = ssidsArr.optJSONObject(idx) ?: return@mapNotNull null
+            CpeSsidData(
+                index = s.optInt("index", idx + 1),
+                band = s.optString("band", "WiFi"),
+                ssid = s.optString("ssid", "SSID"),
+                enabled = s.optBoolean("enabled", true),
+                channel = s.optNullableString("channel"),
+                standard = s.optNullableString("standard"),
+                securityMode = s.optNullableString("securityMode"),
+                associatedCount = s.optInt("associatedCount", 0),
+                bssid = s.optNullableString("bssid")
+            )
+        }
+
+        val hostsArr = o.optJSONArray("connectedDevices") ?: JSONArray()
+        val hosts = (0 until hostsArr.length()).mapNotNull { idx ->
+            val h = hostsArr.optJSONObject(idx) ?: return@mapNotNull null
+            CpeConnectedHostData(
+                hostName = h.optString("hostName", "Perangkat"),
+                ipAddress = h.optNullableString("ipAddress"),
+                macAddress = h.optNullableString("macAddress"),
+                interfaceType = h.optString("interfaceType", "WiFi"),
+                rssiDbm = h.optNullableInt("rssiDbm"),
+                active = h.optBoolean("active", true)
+            )
+        }
+
+        val linked = o.optJSONObject("linkedTicket")?.let { parseCpeLinkedTicket(it) }
+
+        return CpeDeviceData(
+            deviceId = o.optString("deviceId"),
+            serialNumber = o.optNullableString("serialNumber"),
+            manufacturer = o.optNullableString("manufacturer"),
+            model = o.optNullableString("model"),
+            softwareVersion = o.optNullableString("softwareVersion"),
+            online = o.optBoolean("online", false),
+            lastInformAt = o.optNullableString("lastInformAt"),
+            uptimeSeconds = o.optNullableLong("uptimeSeconds"),
+            optical = optical,
+            wan = wan,
+            ssids = ssids,
+            connectedDevices = hosts,
+            linkedTicket = linked
+        )
+    }
+
+    fun parseCpeLookup(raw: String): CpeLookupPayload {
+        val json = JSONObject(raw)
+        val connObj = json.optJSONObject("connection") ?: JSONObject()
+        val connection = CpeConnectionState(
+            configured = connObj.optBoolean("configured", false),
+            reachable = connObj.optBoolean("reachable", false),
+            source = connObj.optString("source", "unconfigured"),
+            endpointMasked = connObj.optNullableString("endpointMasked"),
+            message = connObj.optString("message", "")
+        )
+        val devArr = json.optJSONArray("devices") ?: JSONArray()
+        val devices = (0 until devArr.length()).mapNotNull { idx ->
+            devArr.optJSONObject(idx)?.let { parseCpeDevice(it) }
+        }
+        val matchArr = json.optJSONArray("matchedTickets") ?: JSONArray()
+        val matchedTickets = (0 until matchArr.length()).mapNotNull { idx ->
+            matchArr.optJSONObject(idx)?.let { parseCpeLinkedTicket(it) }
+        }
+        return CpeLookupPayload(
+            query = json.optString("query", ""),
+            mode = json.optString("mode", "all"),
+            connection = connection,
+            devices = devices,
+            matchedTickets = matchedTickets
+        )
+    }
+
+    suspend fun lookupCpeDevices(
+        serverUrl: String,
+        token: String,
+        query: String,
+        mode: String = "all"
+    ): Result<CpeLookupPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encodedQuery = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+            val encodedMode = java.net.URLEncoder.encode(mode.trim(), "UTF-8")
+            val request = Request.Builder()
+                .url("$serverUrl/api/diagnostics/cpe?q=$encodedQuery&mode=$encodedMode")
+                .addHeader("Authorization", "Bearer $token")
+                .header("Cache-Control", "no-cache")
+                .build()
+            parseCpeLookup(jsonResponse(request))
+        }
+    }
+
+    suspend fun refreshCpeDevice(
+        serverUrl: String,
+        token: String,
+        deviceId: String
+    ): Result<CpeRefreshPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = JSONObject().put("deviceId", deviceId)
+            val request = Request.Builder()
+                .url("$serverUrl/api/diagnostics/cpe/refresh")
+                .addHeader("Authorization", "Bearer $token")
+                .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            val res = JSONObject(jsonResponse(request))
+            CpeRefreshPayload(
+                refreshed = res.optBoolean("refreshed", false),
+                message = res.optString("message", "Data perangkat diperbarui"),
+                device = res.optJSONObject("device")?.let { parseCpeDevice(it) }
+            )
+        }
+    }
+
     suspend fun markAllNotificationsRead(serverUrl: String, token: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {

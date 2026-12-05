@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.7.1: Aplikasi kembali memakai satu domain helpdesk.infinityteknik.net untuk web, API, login, aset, dan pembaruan. Tiket, chat, GPS, profil, draf, dan pembaruan dari console tetap tersedia.",
+    releaseNotes: "v3.8.0: Tab baru Cek Redaman Client untuk pemeriksaan redaman optik RX/TX, WAN/PPPoE, WiFi SSID, perangkat terhubung, dan pencarian PPPoE client / IP WAN siap integrasi GenieACS.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));

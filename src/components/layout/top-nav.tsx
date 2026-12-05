@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { formatRelativeTime, cn } from "@/lib/utils";
 
 interface TopNavProps { breadcrumbs?: Array<{ label: string; href?: string }>; title?: string }
-const labels: Record<string, string> = { dashboard: "Ringkasan", tickets: "Tiket", new: "Buat tiket", chat: "Chat tim", "knowledge-base": "Pusat bantuan", profile: "Profil", admin: "Admin", users: "Pengguna", departments: "Departemen", categories: "Kategori", sla: "Kebijakan SLA", audit: "Log aktivitas", updates: "Pembaruan", settings: "Pengaturan", map: "Peta teknisi", backup: "Backup & restore" };
+const labels: Record<string, string> = { dashboard: "Ringkasan", tickets: "Tiket", new: "Buat tiket", diagnostics: "Cek redaman", chat: "Chat tim", "knowledge-base": "Pusat bantuan", profile: "Profil", admin: "Admin", users: "Pengguna", departments: "Departemen", categories: "Kategori", sla: "Kebijakan SLA", audit: "Log aktivitas", updates: "Pembaruan", settings: "Pengaturan", map: "Peta teknisi", backup: "Backup & restore", "mobile-console": "Console Android" };
 
 export function TopNav({ breadcrumbs, title }: TopNavProps) {
   const { data: session } = useSession();

@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       const unsubscribeSystem = notificationBus.subscribeSystemEvents(
         (payload: RealtimeSystemEvent) => {
           lastTicketCheckTime = new Date();
-          send("system_event", payload);
+          send("system_event", {});
         }
       );
 
@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
 
           for (const notif of recentNotifs) {
             if (deliveredIds.has(notif.id)) continue;
+            if (deliveredIds.size >= 256) deliveredIds.delete(deliveredIds.values().next().value!);
             deliveredIds.add(notif.id);
             send("notification", {
               id: notif.id,
@@ -114,17 +115,11 @@ export async function GET(req: NextRequest) {
           const recentlyUpdatedTicket = await db.query.tickets.findFirst({
             where: gt(tickets.updatedAt, ticketSince),
             orderBy: [desc(tickets.updatedAt)],
-            columns: { id: true, ticketNumber: true, status: true, updatedAt: true },
+            columns: { id: true },
           });
 
           if (recentlyUpdatedTicket) {
-            send("system_event", {
-              action: "ticket_updated",
-              ticketId: recentlyUpdatedTicket.id,
-              ticketNumber: recentlyUpdatedTicket.ticketNumber,
-              status: recentlyUpdatedTicket.status,
-              timestamp: recentlyUpdatedTicket.updatedAt.toISOString(),
-            });
+            send("system_event", {});
           }
         } catch {
           // Suppress temporary DB errors during polling

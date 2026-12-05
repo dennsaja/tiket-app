@@ -23,7 +23,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 const errorMessages: Record<string, string> = {
   CredentialsSignin:
-    "Email atau kata sandi salah. Silakan periksa kembali data login Anda.",
+    "Username/email atau kata sandi salah. Silakan periksa kembali data login Anda.",
   AccountLocked:
     "Akun Anda terkunci sementara karena terlalu banyak percobaan gagal. Coba lagi nanti.",
   AccountInactive: "Akun Anda telah dinonaktifkan. Hubungi administrator.",
@@ -37,9 +37,21 @@ export default function LoginPage() {
   const errorParam = searchParams.get("error");
 
   const [showPassword, setShowPassword] = React.useState(false);
+  const [allowRegistration, setAllowRegistration] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(
     errorParam ? errorMessages[errorParam] || errorMessages.default : null
   );
+
+  React.useEffect(() => {
+    fetch("/api/auth/registration-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.allowRegistration === "boolean") {
+          setAllowRegistration(data.allowRegistration);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const {
     register,
@@ -75,7 +87,6 @@ export default function LoginPage() {
   return (
     <div className="auth-page flex min-h-screen items-center justify-center px-4 font-sans">
       <div className="w-full max-w-[420px]">
-        {/* Logo (Vercel Style) */}
         <div className="mb-8 flex flex-col items-center gap-5">
           <BrandMark className="auth-brand" />
           <div className="text-center">
@@ -88,7 +99,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Form card (Vercel Style) */}
         <div className="auth-form-card rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-black">
           {serverError && (
             <Alert variant="error" className="mb-4 text-xs" onClose={() => setServerError(null)}>
@@ -98,10 +108,13 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input
-              label="Alamat Email"
+              label="Username atau Email"
               type="text"
-              placeholder="nama@perusahaan.com"
+              placeholder="username atau nama@perusahaan.com"
               autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               error={errors.email?.message}
               required
               {...register("email")}
@@ -157,16 +170,17 @@ export default function LoginPage() {
           </form>
         </div>
 
-        {/* Register link */}
-        <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-          Belum memiliki akun?{" "}
-          <Link
-            href="/register"
-            className="font-medium text-primary hover:underline"
-          >
-            Daftar sekarang
-          </Link>
-        </p>
+        {allowRegistration && (
+          <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            Belum memiliki akun?{" "}
+            <Link
+              href="/register"
+              className="font-medium text-primary hover:underline"
+            >
+              Daftar sekarang
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

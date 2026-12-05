@@ -1,6 +1,8 @@
 {
-  "version": "1.1",
-  "name": "HelpDesk Update",
-  "description": "Pembaruan satu aplikasi. Migrasi skema dijalankan updater; tidak ada reset tiket, pengguna, atau akun otomatis.",
-  "commands": []
+  "version": "1.2",
+  "name": "HelpDesk Production Update",
+  "description": "Pembaruan produksi satu aplikasi: membersihkan sisa tiket/akun/kategori demo bawaan secara aman tanpa menghapus data nyata atau mereset kata sandi pengguna aktif.",
+  "commands": [
+    "npx tsx scripts/ensure-production-clean.ts"
+  ]
 }

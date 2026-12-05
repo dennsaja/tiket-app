@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { systemSettings, users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { errorResponse } from "@/lib/api/helpers";
 import { registerSchema } from "@/lib/validations";
 import bcrypt from "bcryptjs";
 import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
-// POST /api/auth/register — register a new user
+// POST /api/auth/register — register a new user (only when public registration is enabled)
 export async function POST(req: NextRequest) {
   // Rate limit: 3 registrations per 10 minutes per IP
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -16,6 +16,18 @@ export async function POST(req: NextRequest) {
     max: 3,
   });
   if (!limitResult.success) return rateLimitResponse(limitResult.reset);
+
+  // Enforce allow_registration system setting (disabled by default in production mode)
+  const regSetting = await db.query.systemSettings.findFirst({
+    where: eq(systemSettings.key, "allow_registration"),
+    columns: { value: true },
+  });
+  if (!regSetting || regSetting.value !== "true") {
+    return errorResponse(
+      "Pendaftaran publik dinonaktifkan dalam mode produksi. Hubungi Administrator atau NOC untuk pembuatan akun.",
+      403
+    );
+  }
 
   let body: any;
   try {
@@ -39,7 +51,6 @@ export async function POST(req: NextRequest) {
     where: eq(users.email, email.toLowerCase()),
   });
   if (existing) {
-    // Return generic message to prevent user enumeration
     return errorResponse("Registration failed. Please try different credentials.", 409);
   }
 
@@ -51,7 +62,7 @@ export async function POST(req: NextRequest) {
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: "user", // New users always get 'user' role
+      role: "user",
     })
     .returning({
       id: users.id,

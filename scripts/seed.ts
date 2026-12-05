@@ -209,20 +209,7 @@ async function seed() {
     const existing = await db.query.users.findFirst({
       where: or(eq(schema.users.email, acc.email), eq(schema.users.username, acc.username)),
     });
-    if (existing) {
-      await db
-        .update(schema.users)
-        .set({
-          username: acc.username,
-          email: acc.email,
-          name: acc.name,
-          passwordHash: techUserHash,
-          role: acc.role,
-          isActive: true,
-          deletedAt: null,
-        })
-        .where(eq(schema.users.id, existing.id));
-    } else {
+    if (!existing) {
       await db.insert(schema.users).values({
         username: acc.username,
         email: acc.email,
@@ -244,7 +231,7 @@ async function seed() {
       { key: "app_name", value: "HelpDesk", description: "Application name" },
       { key: "app_timezone", value: "Asia/Jakarta", description: "Application timezone" },
       { key: "tickets_per_page", value: "25", description: "Default tickets per page" },
-      { key: "allow_registration", value: "true", description: "Allow public registration" },
+      { key: "allow_registration", value: "false", description: "Allow public registration" },
       { key: "auto_assign", value: "false", description: "Auto-assign tickets to agents" },
     ])
     .onConflictDoNothing();

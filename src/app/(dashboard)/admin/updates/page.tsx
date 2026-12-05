@@ -119,10 +119,14 @@ export default function AdminUpdatesPage() {
     setIsMigrateChecking(true);
     try {
       const res = await apiFetch("/api/admin/system/migrate");
-      const data = await res.json();
-      setMigrateStatus(data);
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && Array.isArray(data.statuses)) {
+        setMigrateStatus(data);
+      } else {
+        setMigrateStatus(null);
+      }
     } catch (err: any) {
-      toast.error("Gagal memeriksa status migrasi: " + err.message);
+      setMigrateStatus(null);
     } finally {
       setIsMigrateChecking(false);
     }
@@ -200,7 +204,7 @@ export default function AdminUpdatesPage() {
             } else if (data.type === "restart") {
               setIsRestarting(true);
               setCurrentStatus("Me-restart service aplikasi...");
-              setCountdown(5);
+              setCountdown(9);
             } else if (data.type === "complete") {
               setUpdateResult({
                 success: true,
@@ -235,11 +239,16 @@ export default function AdminUpdatesPage() {
     }
   };
 
-  // Countdown timer for restart
+  // Countdown timer for restart with health verification
   React.useEffect(() => {
     if (countdown === null) return;
     if (countdown <= 0) {
-      window.location.reload();
+      fetch("/api/health", { cache: "no-store" })
+        .then((res) => {
+          if (res.ok) window.location.reload();
+          else setCountdown(2);
+        })
+        .catch(() => setCountdown(2));
       return;
     }
     const timer = setTimeout(() => {
@@ -440,7 +449,7 @@ export default function AdminUpdatesPage() {
         </div>
 
         {/* Migration Status Grid */}
-        {migrateStatus && (
+        {migrateStatus && Array.isArray(migrateStatus.statuses) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {migrateStatus.statuses.map((s) => (
               <div

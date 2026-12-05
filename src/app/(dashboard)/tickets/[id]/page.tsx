@@ -499,6 +499,21 @@ export default function TicketDetailPage() {
                   );
                 })}
               </dl>
+
+              {userRole !== "user" && (specData.pppoeAccount || specData.ontSerialNumber || ticket.ticketType === "psb" || ticket.ticketType === "perbaikan_infrastruktur") && (
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                  <Link
+                    href={`/diagnostics${
+                      specData.pppoeAccount || specData.ontSerialNumber
+                        ? `?q=${encodeURIComponent(String(specData.pppoeAccount || specData.ontSerialNumber))}`
+                        : ""
+                    }`}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/60"
+                  >
+                    Cek Redaman &amp; Status ONT Client &rarr;
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

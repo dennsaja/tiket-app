@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { eq, desc, ilike, and, count, or } from "drizzle-orm";
+import { eq, desc, ilike, and, count, or, isNull } from "drizzle-orm";
 import { errorResponse, paginatedResponse } from "@/lib/api/helpers";
 import { createUserSchema } from "@/lib/validations";
 import { createAuditLog, getClientIp } from "@/lib/audit";
@@ -25,10 +25,14 @@ export async function GET(req: NextRequest) {
   const role = searchParams.get("role");
   const isActive = searchParams.get("isActive");
 
-  const conditions: any[] = [];
+  const conditions: any[] = [isNull(users.deletedAt)];
   if (search) {
     conditions.push(
-      or(ilike(users.email, `%${search}%`), ilike(users.name, `%${search}%`))
+      or(
+        ilike(users.email, `%${search}%`),
+        ilike(users.name, `%${search}%`),
+        ilike(users.username, `%${search}%`)
+      )
     );
   }
   if (role && ["noc", "owner", "admin", "agent", "user"].includes(role)) {

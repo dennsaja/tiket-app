@@ -27,13 +27,16 @@ export async function GET(
     where: and(eq(attachments.id, id), eq(attachments.isDeleted, false)),
     with: {
       ticket: true,
+      message: { columns: { ticketId: true, type: true, deletedAt: true } },
     },
   });
 
   if (!attachment) return errorResponse("Attachment not found", 404);
   if (attachment.ticket?.deletedAt) return errorResponse("Attachment not found",404);
+  if (attachment.messageId && (!attachment.message || attachment.message.deletedAt || attachment.message.ticketId !== attachment.ticketId)) return errorResponse("Attachment not found", 404);
   if (!["noc","owner","admin"].includes(userRole)) {
     const membership = attachment.ticket ? await db.query.ticketAssignees.findFirst({where:and(eq(ticketAssignees.ticketId,attachment.ticket.id),eq(ticketAssignees.userId,userId))}) : null;
+    if (attachment.message?.type === "internal_note" && !(userRole === "agent" && (attachment.ticket?.assigneeId === userId || membership))) return errorResponse("Forbidden", 403);
     if (attachment.ticket ? !(attachment.ticket.requesterId===userId || attachment.ticket.assigneeId===userId || membership) : attachment.uploadedById!==userId) return errorResponse("Forbidden",403);
   }
 
@@ -63,6 +66,8 @@ export async function GET(
     return new NextResponse(fileBuffer, {
       headers: {
         "Content-Type": attachment.mimeType,
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `${dispositionType}; filename="${safeFilename}"`,
         "Content-Length": String(fileBuffer.length),
         "Cache-Control": "private, no-store",
@@ -78,12 +83,12 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user) return errorResponse("Unauthorized", 401);
+  const actor = await getAuthUser(req);
+  if (!actor) return errorResponse("Unauthorized", 401);
 
   const { id } = await params;
-  const userRole = (session.user as any).role;
-  const userId = session.user.id!;
+  const userRole = actor.role;
+  const userId = actor.id;
 
   const attachment = await db.query.attachments.findFirst({
     where: and(eq(attachments.id, id), eq(attachments.isDeleted, false)),
@@ -92,8 +97,8 @@ export async function DELETE(
 
   if (!attachment) return errorResponse("Attachment not found", 404);
 
-  // Authorization: uploader or admin can delete
-  if (userRole !== "admin" && attachment.uploadedById !== userId) {
+  // Authorization: uploader or management/admin can delete
+  if (!["noc", "owner", "admin"].includes(userRole) && attachment.uploadedById !== userId) {
     return errorResponse("Forbidden", 403);
   }
 
@@ -104,7 +109,7 @@ export async function DELETE(
 
   await createAuditLog({
     actorId: userId,
-    actorEmail: session.user.email,
+    actorEmail: actor.email,
     action: "attachment_deleted",
     targetType: "attachment",
     targetId: id,

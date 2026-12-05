@@ -78,4 +78,50 @@ class WorkspaceApiTest {
             assertEquals("  secret  ",JSONObject(request.body.readUtf8()).getString("currentPassword"))
         } finally { server.shutdown() }
     }
+
+    @Test fun cpeDiagnosticsParsesOpticalWanSsidAndConnectedDevices() = runBlocking {
+        val server = MockWebServer(); server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""
+                {
+                  "query": "budi.pppoe",
+                  "mode": "pppoe",
+                  "connection": { "configured": true, "reachable": true, "source": "genieacs", "endpointMasked": "http://10.10.10.5:7557", "message": "Terhubung" },
+                  "devices": [{
+                    "deviceId": "dev-1",
+                    "serialNumber": "ZTEGC1234567",
+                    "manufacturer": "ZTE",
+                    "model": "F670L",
+                    "online": true,
+                    "uptimeSeconds": 7200,
+                    "optical": { "rxPowerDbm": -19.25, "txPowerDbm": 2.1, "health": "good", "healthLabel": "Normal / Optimal" },
+                    "wan": {
+                      "pppoeUsername": "budi.pppoe@isp",
+                      "connectionType": "PPPoE",
+                      "status": "Connected",
+                      "ipv4": "103.55.10.22",
+                      "vlanId": 100,
+                      "interfaces": [{ "name": "INTERNET", "connectionType": "PPPoE", "status": "Connected", "pppoeUsername": "budi.pppoe@isp", "ipv4": "103.55.10.22", "vlanId": 100 }]
+                    },
+                    "ssids": [{ "index": 1, "band": "2.4GHz", "ssid": "Budi_WiFi", "enabled": true, "channel": "6", "associatedCount": 2 }],
+                    "connectedDevices": [{ "hostName": "iPhone-Budi", "ipAddress": "192.168.1.5", "macAddress": "AA:BB:CC:11:22:33", "interfaceType": "WiFi 2.4GHz", "rssiDbm": -52, "active": true }]
+                  }],
+                  "matchedTickets": []
+                }
+            """.trimIndent()))
+
+            val baseUrl = server.url("/").toString().trimEnd('/')
+            val payload = ApiClient.lookupCpeDevices(baseUrl, "tech-token", "budi.pppoe", "pppoe").getOrThrow()
+            val req = server.takeRequest()
+            assertEquals("/api/diagnostics/cpe?q=budi.pppoe&mode=pppoe", req.path)
+            assertEquals("Bearer tech-token", req.getHeader("Authorization"))
+            assertTrue(payload.connection.configured)
+            assertEquals(1, payload.devices.size)
+            val dev = payload.devices.first()
+            assertEquals(-19.25, dev.optical.rxPowerDbm!!, 0.01)
+            assertEquals("budi.pppoe@isp", dev.wan.pppoeUsername)
+            assertEquals("Budi_WiFi", dev.ssids.first().ssid)
+            assertEquals("iPhone-Budi", dev.connectedDevices.first().hostName)
+        } finally { server.shutdown() }
+    }
 }

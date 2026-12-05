@@ -89,15 +89,20 @@ const enforceAccess = (req: NextRequest & { auth: Session | null }) => {
     return NextResponse.json({ error: "Forbidden: Hanya Administrator yang dapat melakukan pembaruan sistem" }, { status: 403 });
   }
 
-  // Admin panel routes (NOC, Owner allowed; /admin/map allowed for Admin as well)
-  if (pathname.startsWith("/admin/map") && !(isNoc || isOwner || userRole === "admin")) {
+  // Admin panel routes (NOC & Owner allowed on all /admin; /admin/map and /admin/updates allowed for Admin as well)
+  if (pathname.startsWith("/admin/map") && !(isNoc || isOwner || isAdmin)) {
     return NextResponse.redirect(getPublicUrl("/dashboard", req));
   }
-  if (pathname.startsWith("/admin") && !pathname.startsWith("/admin/map") && !canAccessAdmin) {
+  if (pathname.startsWith("/admin") && !pathname.startsWith("/admin/map") && !pathname.startsWith("/admin/updates") && !(isNoc || isOwner)) {
     return NextResponse.redirect(getPublicUrl("/dashboard", req));
   }
 
-  // Admin API routes (NOC and Owner allowed)
+  // CPE Diagnostics route protection (Staff only: NOC, Owner, Admin, Technician/Agent)
+  if (pathname.startsWith("/diagnostics") && userRole === "user") {
+    return NextResponse.redirect(getPublicUrl("/dashboard", req));
+  }
+
+  // Admin API routes (NOC, Owner, Admin allowed; individual routes enforce fine-grained checks)
   if (pathname.startsWith("/api/admin") && !canAccessAdmin) {
     return NextResponse.json({ error: "Forbidden: Akses ditolak" }, { status: 403 });
   }

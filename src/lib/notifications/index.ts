@@ -27,10 +27,11 @@ export interface TicketAssignedDetails {
  */
 export async function getTicketParticipantIds(
   ticketId: string,
-  excludeUserId?: string
+  excludeUserId?: string,
+  teamOnly = false
 ): Promise<string[]> {
   const recipientSet = new Set<string>();
-  const assignedTechSet = new Set<string>();
+
 
   try {
     const ticket = await db.query.tickets.findFirst({
@@ -38,10 +39,9 @@ export async function getTicketParticipantIds(
       columns: { requesterId: true, assigneeId: true },
     });
 
-    if (ticket?.requesterId) recipientSet.add(ticket.requesterId);
+    if (!teamOnly && ticket?.requesterId) recipientSet.add(ticket.requesterId);
     if (ticket?.assigneeId) {
       recipientSet.add(ticket.assigneeId);
-      assignedTechSet.add(ticket.assigneeId);
     }
 
     const teamRows = await db
@@ -52,7 +52,6 @@ export async function getTicketParticipantIds(
     for (const row of teamRows) {
       if (row.userId) {
         recipientSet.add(row.userId);
-        assignedTechSet.add(row.userId);
       }
     }
   } catch (e) {

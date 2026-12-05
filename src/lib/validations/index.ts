@@ -221,22 +221,26 @@ export const ticketFiltersSchema = z.object({
 export const userRoles = ["noc", "owner", "admin", "agent", "user"] as const;
 
 export const createUserSchema = z.object({
-  username: z.string().trim().toLowerCase().min(3).max(50).regex(/^[a-z0-9_.-]+$/, "Username hanya huruf, angka, titik, garis bawah, dan tanda hubung"),
+  username: z.string().trim().toLowerCase().min(3, "Username minimal 3 karakter").max(50).regex(/^[a-z0-9_.-]+$/, "Username hanya huruf, angka, titik, garis bawah, dan tanda hubung"),
   name: z.string().min(2, "Nama minimal 2 karakter").max(255),
   email: z.string().email("Format email tidak valid"),
-  password: z.string().min(8, "Password minimal 8 karakter").regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, "Password harus mengandung huruf besar, kecil, dan angka"),
+  password: z.string().min(8, "Password minimal 8 karakter").max(72, "Password maksimal 72 karakter"),
   role: z.enum(["noc", "owner", "admin", "agent", "user"]).default("user"),
   departmentId: z.string().optional(),
   phone: z.string().max(50).optional(),
 });
 
 export const updateUserSchema = z.object({
-  name: z.string().min(2).max(255).optional(),
-  email: z.string().email().optional(),
+  username: z.string().trim().toLowerCase().min(3, "Username minimal 3 karakter").max(50).regex(/^[a-z0-9_.-]+$/, "Username hanya huruf, angka, titik, garis bawah, dan tanda hubung").nullable().optional(),
+  name: z.string().min(2, "Nama minimal 2 karakter").max(255).optional(),
+  email: z.string().email("Format email tidak valid").optional(),
   role: z.enum(["noc", "owner", "admin", "agent", "user"]).optional(),
   departmentId: z.string().nullable().optional(),
   phone: z.string().max(50).nullable().optional(),
   isActive: z.boolean().optional(),
+  currentPassword: z.string().min(1).optional(),
+  newPassword: z.string().min(8, "Kata sandi baru minimal 8 karakter").max(72).optional(),
+  resetPassword: z.string().min(8, "Kata sandi minimal 8 karakter").max(72).optional(),
 });
 
 export const changePasswordSchema = z

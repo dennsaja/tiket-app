@@ -176,7 +176,7 @@ export async function GET(req: NextRequest) {
   if (!session?.user) return errorResponse("Unauthorized", 401);
 
   const userRole = (session.user as any).role;
-  if (!["noc", "owner"].includes(userRole)) {
+  if (!["noc", "owner", "admin"].includes(userRole)) {
     return errorResponse("Forbidden", 403);
   }
 
@@ -226,7 +226,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user) return errorResponse("Unauthorized", 401);
 
   const userRole = (session.user as any).role;
-  if (!["noc", "owner"].includes(userRole)) {
+  if (!["noc", "owner", "admin"].includes(userRole)) {
     return errorResponse("Forbidden", 403);
   }
 

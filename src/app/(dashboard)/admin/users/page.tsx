@@ -41,6 +41,10 @@ export default function AdminUsersPage() {
 
   const [editFormData, setEditFormData] = React.useState({
     name: "",
+    username: "",
+    email: "",
+    phone: "",
+    resetPassword: "",
     role: "agent" as "noc" | "owner" | "admin" | "agent" | "user",
     departmentId: "",
   });
@@ -131,7 +135,11 @@ export default function AdminUsersPage() {
   const handleOpenEdit = (user: any) => {
     setSelectedUser(user);
     setEditFormData({
-      name: user.name,
+      name: user.name || "",
+      username: user.username || "",
+      email: user.email || "",
+      phone: user.phone || "",
+      resetPassword: "",
       role: user.role,
       departmentId: user.departmentId || "none",
     });
@@ -145,8 +153,14 @@ export default function AdminUsersPage() {
     try {
       const payload: any = {
         name: editFormData.name,
+        username: editFormData.username.trim() ? editFormData.username.trim().toLowerCase() : null,
+        email: editFormData.email.trim(),
+        phone: editFormData.phone.trim() || null,
         role: editFormData.role,
       };
+      if (editFormData.resetPassword.trim().length > 0) {
+        payload.resetPassword = editFormData.resetPassword;
+      }
       if (editFormData.departmentId && editFormData.departmentId !== "none") {
         payload.departmentId = editFormData.departmentId;
       } else {
@@ -238,7 +252,7 @@ export default function AdminUsersPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Cari nama atau email..."
+            placeholder="Cari nama, username, atau email..."
             className="pl-8 h-8 text-xs font-normal"
           />
         </div>
@@ -297,7 +311,12 @@ export default function AdminUsersPage() {
                         size="sm"
                         className="h-6 w-6 text-[9px] border border-zinc-200 dark:border-zinc-800"
                       />
-                      <span className="font-medium text-xs text-zinc-900 dark:text-zinc-100">{u.name}</span>
+                      <div>
+                        <span className="font-medium text-xs text-zinc-900 dark:text-zinc-100 block">{u.name}</span>
+                        {u.username && (
+                          <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400">@{u.username}</span>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-zinc-500">{u.email}</TableCell>
@@ -394,7 +413,7 @@ export default function AdminUsersPage() {
             type="password"
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            placeholder="Minimal 8 karakter dengan huruf & angka"
+            placeholder="Minimal 8 karakter"
             required
           />
 
@@ -404,7 +423,7 @@ export default function AdminUsersPage() {
             onValueChange={(val: any) => setFormData({ ...formData, role: val })}
             options={[
               { value: "noc", label: "NOC Administrator (Akses Penuh & System Update)" },
-              { value: "owner", label: "Owner (Akses Manajemen Tanpa Update)" },
+              { value: "owner", label: "Owner (Akses Penuh & Manajemen)" },
               { value: "admin", label: "Administrator (Pantau Tiket & Chat)" },
               { value: "agent", label: "Teknisi (Support Staff)" },
               { value: "user", label: "Pelapor (Pengguna)" },
@@ -541,13 +560,49 @@ export default function AdminUsersPage() {
             required
           />
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Username Login"
+              value={editFormData.username}
+              onChange={(e) => setEditFormData({ ...editFormData, username: e.target.value })}
+              placeholder="Contoh: uqi"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <Input
+              label="Nomor Telepon"
+              type="tel"
+              value={editFormData.phone}
+              onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
+              placeholder="08xxxxxxxxxx"
+            />
+          </div>
+
+          <Input
+            label="Alamat Email"
+            type="email"
+            value={editFormData.email}
+            onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+            required
+          />
+
+          <Input
+            label="Reset Kata Sandi Baru (Opsional)"
+            type="password"
+            value={editFormData.resetPassword}
+            onChange={(e) => setEditFormData({ ...editFormData, resetPassword: e.target.value })}
+            placeholder="Kosongkan jika tidak ingin mengganti kata sandi (min. 8 karakter)"
+            minLength={8}
+          />
+
           <Select
             label="Peran / Role"
             value={editFormData.role}
             onValueChange={(val: any) => setEditFormData({ ...editFormData, role: val })}
             options={[
               { value: "noc", label: "NOC Administrator (Akses Penuh & System Update)" },
-              { value: "owner", label: "Owner (Akses Manajemen Tanpa Update)" },
+              { value: "owner", label: "Owner (Akses Penuh & Manajemen)" },
               { value: "admin", label: "Administrator (Pantau Tiket & Chat)" },
               { value: "agent", label: "Teknisi (Support Staff)" },
               { value: "user", label: "Pelapor (Pengguna)" },

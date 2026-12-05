@@ -1,9 +1,10 @@
+import { canUserAccessDepartmentChat } from "@/lib/auth/ticket-chat";
 import { applicationRoot } from "@/lib/runtime/paths";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getAuthUser } from "@/lib/auth/get-user";
 import { db } from "@/lib/db";
-import { attachments, tickets } from "@/lib/db/schema";
+import { attachments, tickets, ticketMessages } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { errorResponse } from "@/lib/api/helpers";
 import { createAuditLog, getClientIp } from "@/lib/audit";
@@ -68,7 +69,14 @@ export async function POST(
   const file = formData.get("file") as File | null;
   const messageId = formData.get("messageId") as string | null;
 
-  if (!file) return errorResponse("No file provided", 400);
+  if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") return errorResponse("No file provided", 400);
+
+  if (messageId) {
+    if (typeof messageId !== "string") return errorResponse("Invalid message", 400);
+    const message = await db.query.ticketMessages.findFirst({ where: eq(ticketMessages.id, messageId), columns: { ticketId: true, authorId: true, type: true, deletedAt: true } });
+    if (!message || message.deletedAt || message.ticketId !== id || message.authorId !== userId ||
+        (message.type === "internal_note" && !await canUserAccessDepartmentChat(userId, userRole, ticket))) return errorResponse("Forbidden", 403);
+  }
 
   // Validate file size
   if (file.size > MAX_FILE_SIZE_BYTES) {
@@ -114,7 +122,7 @@ export async function POST(
       size: file.size,
       storagePath,
     })
-    .returning();
+    .returning({ id: attachments.id, originalName: attachments.originalName, mimeType: attachments.mimeType, size: attachments.size, ticketId: attachments.ticketId, messageId: attachments.messageId });
 
   await createAuditLog({
     actorId: userId,

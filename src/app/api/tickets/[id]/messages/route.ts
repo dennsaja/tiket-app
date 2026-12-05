@@ -1,3 +1,4 @@
+import { canUserAccessDepartmentChat } from "@/lib/auth/ticket-chat";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getAuthUser } from "@/lib/auth/get-user";
@@ -34,20 +35,22 @@ export async function GET(
     return errorResponse("Forbidden", 403);
   }
 
+  const teamAccess = await canUserAccessDepartmentChat(userId, userRole, ticket);
   const messages = await db.query.ticketMessages.findMany({
     where: (msg, { eq, and, isNull }) =>
       and(
         eq(msg.ticketId, id),
         isNull(msg.deletedAt),
         // Users only see public messages
-        userRole === "user" ? eq(msg.type, "public") : undefined
+        teamAccess ? undefined : eq(msg.type, "public")
       ),
     with: {
       author: {
         columns: { id: true, name: true, email: true, avatarUrl: true, role: true },
       },
       attachments: {
-        where: (att, { eq }) => eq(att.isDeleted, false),
+        columns: { storagePath: false, storedName: false },
+        where: (att, { and, eq }) => and(eq(att.ticketId, id), eq(att.isDeleted, false)),
       },
     },
     orderBy: (msg, { asc }) => [asc(msg.createdAt)],
@@ -106,17 +109,18 @@ export async function POST(
   const { content, type } = parsed.data;
 
   // Only agents/admins can write internal notes
-  if (type === "internal_note" && !canWriteInternalNotes(userRole)) {
+  if (type === "internal_note" && !await canUserAccessDepartmentChat(userId, userRole, ticket)) {
     return errorResponse("Forbidden: Cannot write internal notes", 403);
   }
 
   // Check if this is the first response
-  const existingMessages = await db.query.ticketMessages.findMany({
+  const existingMessage = type === "public" && userRole !== "user" && await db.query.ticketMessages.findFirst({
+    columns: { id: true },
     where: (msg, { eq, and }) =>
       and(eq(msg.ticketId, id), eq(msg.type, "public")),
   });
   const isFirstResponse =
-    existingMessages.length === 0 && type === "public" && userRole !== "user";
+    !existingMessage && type === "public" && userRole !== "user";
 
   const [message] = await db
     .insert(ticketMessages)
@@ -152,7 +156,7 @@ export async function POST(
     .where(eq(tickets.id, id));
 
   // Determine notification recipients (all assigned technicians + requester, excluding sender)
-  const participantIds = await getTicketParticipantIds(id, userId);
+  const participantIds = await getTicketParticipantIds(id, userId, type === "internal_note");
 
   if (participantIds.length > 0) {
     await notifyNewMessage(

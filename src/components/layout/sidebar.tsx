@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
-import { ChartPie, Ticket, BookOpen, Users, Building2, FolderOpen, Timer, ScrollText, Settings, LogOut, User, ChevronsRight, ChevronsLeft, ClipboardList, Shield, X, ArrowUpCircle, MessagesSquare, MapPin, Archive, Plus, Radio } from "lucide-react";
+import { ChartPie, Ticket, BookOpen, Users, Building2, FolderOpen, Timer, ScrollText, Settings, LogOut, User, ChevronsRight, ChevronsLeft, ClipboardList, Shield, X, ArrowUpCircle, MessagesSquare, MapPin, Archive, Plus, Radio, Activity } from "lucide-react";
 
 interface NavItem {
   href: string;
@@ -22,6 +22,7 @@ const mainItems: NavItem[] = [
   { href: "/dashboard", label: "Ringkasan", icon: ChartPie },
   { href: "/tickets", label: "Semua tiket", icon: Ticket },
   { href: "/tickets?mine=true", label: "Tiket saya", icon: ClipboardList, staffOnly: true },
+  { href: "/diagnostics", label: "Cek redaman", icon: Activity, staffOnly: true },
   { href: "/admin/map", label: "Peta teknisi", icon: MapPin, mapOnly: true },
   { href: "/chat", label: "Chat tim", icon: MessagesSquare, staffOnly: true },
   { href: "/knowledge-base", label: "Pusat bantuan", icon: BookOpen },

@@ -68,22 +68,21 @@ export async function GET(
         slaPolicy: true,
         tags: { with: { tag: true } },
         messages: {
-          where: (msg, { eq, or, and }) =>
-            userRole === "user"
-              ? eq(msg.type, "public")
-              : undefined,
+          where: (msg, { eq, isNull, and }) => and(isNull(msg.deletedAt), userRole === "user" ? eq(msg.type, "public") : undefined),
           with: {
             author: {
               columns: { id: true, name: true, email: true, avatarUrl: true, role: true },
             },
             attachments: {
-              where: (att, { eq }) => eq(att.isDeleted, false),
+              columns: { storagePath: false, storedName: false },
+              where: (att, { eq, and }) => and(eq(att.ticketId, id), eq(att.isDeleted, false)),
             },
           },
           orderBy: (msg, { asc }) => [asc(msg.createdAt)],
         },
         attachments: {
-          where: (att, { eq }) => eq(att.isDeleted, false),
+          columns: { storagePath: false, storedName: false },
+              where: (att, { eq, and }) => and(eq(att.ticketId, id), eq(att.isDeleted, false)),
         },
         statusHistory: {
           with: {
@@ -114,7 +113,11 @@ export async function GET(
       return errorResponse("Forbidden", 403);
     }
 
-    return NextResponse.json(ticket);
+    const teamAccess = ["noc", "owner", "admin"].includes(userRole) ||
+      (userRole === "agent" && (ticket.assigneeId === userId || ticket.assignees.some(member => member.userId === userId)));
+    const messages = ticket.messages.filter(message => teamAccess || message.type === "public");
+    const visibleIds = new Set(messages.map(message => message.id));
+    return NextResponse.json({ ...ticket, messages, attachments: ticket.attachments.filter(file => !file.messageId || visibleIds.has(file.messageId)) });
   } catch (error: any) {
     console.error(`[GET /api/tickets/${id}] Error:`, error);
     return errorResponse(error.message || "Failed to load ticket details", 500);

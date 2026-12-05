@@ -711,6 +711,19 @@ class TicketDetailActivity : AppCompatActivity() {
                 container.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
             }
         }
+        val spec = runCatching { org.json.JSONObject(snapshot.specDataJson.orEmpty()) }.getOrNull()
+        val cpeLookupKey = spec?.optString("pppoeAccount")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: spec?.optString("ontSerialNumber")?.takeIf { it.isNotBlank() && it != "null" }
+        if (cpeLookupKey != null || snapshot.ticketType in setOf("psb", "perbaikan_infrastruktur")) {
+            val cpeBtn = HelpdeskTheme.button(this, "Cek redaman & perangkat client  ↗", false) {
+                startActivity(
+                    Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(MainActivity.EXTRA_CPE_QUERY, cpeLookupKey ?: "")
+                )
+            }
+            container.addView(cpeBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
         if (snapshot.attachments.isNotEmpty()) {
             container.addView(HelpdeskTheme.text(this,"Lampiran admin · ${snapshot.attachments.size}",17f,bold=true).apply { setPadding(0,dp(22),0,dp(8)) })
             snapshot.attachments.forEach { file ->

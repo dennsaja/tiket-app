@@ -215,7 +215,12 @@ export function MobileConsole({
   useEffect(() => {
     if (gitCountdown === null) return;
     if (gitCountdown <= 0) {
-      window.location.reload();
+      fetch("/api/health", { cache: "no-store" })
+        .then((res) => {
+          if (res.ok) window.location.reload();
+          else setGitCountdown(2);
+        })
+        .catch(() => setGitCountdown(2));
       return;
     }
     const timer = setTimeout(() => {

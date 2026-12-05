@@ -40,6 +40,19 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        const val TAB_HOME = 0
+        const val TAB_TICKETS = 1
+        const val TAB_REDAMAN = 2
+        const val TAB_CHAT = 3
+        const val TAB_MAP = 4
+        const val TAB_ACCOUNT = 5
+        const val TAB_COUNT = 6
+        const val EXTRA_CPE_QUERY = "cpe_query"
+    }
+    private lateinit var cpeView: CpeDiagnosticsView
+    private var cpeBusy = false
+    private var cpeLoadedOnce = false
     private val managerRole get() = session.userRole in setOf("owner", "admin", "noc")
     private var staffOverview: org.json.JSONObject? = null
     private var staffBusy = false
@@ -143,7 +156,7 @@ class MainActivity : AppCompatActivity() {
                 renderNotificationCount()
             }
             updateGpsUi(); updateSyncBanner()
-            if (activeTab == 3) renderMap()
+            if (activeTab == TAB_MAP) renderMap()
         }
     }
 
@@ -157,7 +170,12 @@ class MainActivity : AppCompatActivity() {
             runCatching { MobileConfiguration.parse(raw, configurationAppVersion) }.getOrNull()
         } ?: MobileConfiguration()
         session.userId?.let { OfflineSyncManager.prepareAccount(this, it) }
-        activeTab = if (intent.getBooleanExtra("report_completed", false)) 1 else savedInstanceState?.getInt("tab", 0) ?: 0
+        val initialCpeQuery = intent.getStringExtra(EXTRA_CPE_QUERY)?.trim().orEmpty()
+        activeTab = when {
+            intent.getBooleanExtra("report_completed", false) -> TAB_TICKETS
+            initialCpeQuery.isNotEmpty() -> TAB_REDAMAN
+            else -> savedInstanceState?.getInt("tab", 0) ?: 0
+        }
         ticketFilter = if (intent.getBooleanExtra("report_completed", false)) "all" else savedInstanceState?.getString("filter") ?: "active"
         query = savedInstanceState?.getString("query") ?: ""
         setContentView(R.layout.activity_main)
@@ -170,11 +188,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnNotifications).setOnClickListener { showNotifications() }
         swipe.setColorSchemeColors(HelpdeskTheme.blue)
         swipe.setProgressBackgroundColorSchemeColor(HelpdeskTheme.surface)
-        swipe.setOnRefreshListener { if(activeTab==2) { swipe.isRefreshing=false; refreshRooms() } else refreshTickets(true) }
-        swipe.setOnChildScrollUpCallback { _, _ ->
-            when (activeTab) { 1 -> ticketList.canScrollVertically(-1); 2 -> roomList.canScrollVertically(-1); 3 -> true; else -> screens[activeTab].canScrollVertically(-1) }
+        swipe.setOnRefreshListener {
+            when (activeTab) {
+                TAB_CHAT -> { swipe.isRefreshing = false; refreshRooms() }
+                TAB_REDAMAN -> { swipe.isRefreshing = false; runCpeLookup(cpeView.getCurrentQuery(), cpeView.getCurrentMode()) }
+                else -> refreshTickets(true)
+            }
         }
-        buildOverview(); buildTickets(); buildChats(); buildMap(); buildAccount(); buildNavigation()
+        swipe.setOnChildScrollUpCallback { _, _ ->
+            when (activeTab) { TAB_TICKETS -> ticketList.canScrollVertically(-1); TAB_CHAT -> roomList.canScrollVertically(-1); TAB_MAP -> true; else -> screens[activeTab].canScrollVertically(-1) }
+        }
+        buildOverview(); buildTickets(); buildRedaman(); buildChats(); buildMap(); buildAccount(); buildNavigation()
+        if (initialCpeQuery.isNotEmpty()) cpeView.setQueryAndSearch(initialCpeQuery)
         applyMobileConfiguration()
         selectTab(activeTab)
         allTickets = OfflineSyncManager.getCachedTickets(this)
@@ -369,7 +394,54 @@ class MainActivity : AppCompatActivity() {
                     roomError="Grup belum dapat diperbarui. Tarik untuk mencoba lagi."
                 }
                 renderRooms()
-            } finally { roomsLoading=false; if(activeTab==2) swipe.isRefreshing=false }
+            } finally { roomsLoading=false; if(activeTab==TAB_CHAT) swipe.isRefreshing=false }
+        }
+    }
+
+    private fun buildRedaman() {
+        cpeView = CpeDiagnosticsView(this).apply {
+            onSearchRequested = { q, mode -> runCpeLookup(q, mode) }
+            onRefreshDeviceRequested = { deviceId -> refreshCpeDevice(deviceId) }
+            onOpenLinkedTicket = { linked ->
+                val cached = allTickets.firstOrNull { it.id == linked.id }
+                if (cached != null) openTicket(cached)
+                else detailLauncher.launch(Intent(this@MainActivity, TicketDetailActivity::class.java)
+                    .putExtra(TicketDetailActivity.EXTRA_TICKET_ID, linked.id)
+                    .putExtra(TicketDetailActivity.EXTRA_TICKET_NUMBER, linked.ticketNumber)
+                    .putExtra(TicketDetailActivity.EXTRA_TITLE, linked.title))
+            }
+        }
+        addScreen(cpeView)
+    }
+
+    private fun runCpeLookup(query: String, mode: String) {
+        if (cpeBusy) return
+        val token = session.token ?: return
+        if (!OfflineSyncManager.isOnline(this)) { cpeView.showError("Perangkat sedang offline. Sambungkan internet lalu coba lagi."); return }
+        cpeBusy = true; cpeLoadedOnce = true
+        cpeView.setLoadingState(true)
+        lifecycleScope.launch {
+            try {
+                ApiClient.lookupCpeDevices(session.serverUrl, token, query, mode)
+                    .onSuccess { if (session.token == token) cpeView.bindPayload(it) }
+                    .onFailure { error ->
+                        if (error is ApiException && error.statusCode == 401) { expireSession(); return@onFailure }
+                        cpeView.showError(error.message ?: "Diagnostik belum dapat dimuat.")
+                    }
+            } finally { cpeBusy = false }
+        }
+    }
+
+    private fun refreshCpeDevice(deviceId: String) {
+        val token = session.token ?: return
+        cpeView.setRefreshingDevice(deviceId)
+        lifecycleScope.launch {
+            ApiClient.refreshCpeDevice(session.serverUrl, token, deviceId)
+                .onSuccess { result ->
+                    result.device?.let { cpeView.updateSingleDevice(it) } ?: cpeView.setRefreshingDevice(null)
+                    toast(result.message)
+                }
+                .onFailure { cpeView.setRefreshingDevice(null); toast(it.message ?: "Gagal menyegarkan parameter ONT") }
         }
     }
     private fun buildMap() {
@@ -414,7 +486,7 @@ class MainActivity : AppCompatActivity() {
         val tracking = panel()
         tracking.addView(label("Lokasi & notifikasi", 17f, bold = true)); gap(tracking, 8)
         accountGps = label("", 12f, HelpdeskTheme.muted); tracking.addView(accountGps); gap(tracking)
-        if (managerRole) button(tracking, "Buka live tracking tim") { selectTab(3) } else button(tracking, "Periksa izin lokasi") { showLocationHelp() }; gap(tracking, 10)
+        if (managerRole) button(tracking, "Buka live tracking tim") { selectTab(TAB_MAP) } else button(tracking, "Periksa izin lokasi") { showLocationHelp() }; gap(tracking, 10)
         button(tracking, "Pengaturan notifikasi") { NotificationHelper.openNotificationSettings(this) }; gap(tracking, 10)
         button(tracking, "Pengaturan baterai aplikasi") { safeOpen(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
         root.addView(tracking); gap(root)
@@ -432,15 +504,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildNavigation() {
-        val labels = listOf("Beranda", "Tiket", "Chat", "Peta", "Akun")
-        val icons = listOf(R.drawable.ic_ln_home, R.drawable.ic_ln_tasks, R.drawable.ic_ln_chat_round, R.drawable.ic_ln_map, R.drawable.ic_ln_user)
+        val labels = listOf("Beranda", "Tiket", "Redaman", "Chat", "Peta", "Akun")
+        val icons = listOf(R.drawable.ic_ln_home, R.drawable.ic_ln_tasks, R.drawable.ic_ln_activity, R.drawable.ic_ln_chat_round, R.drawable.ic_ln_map, R.drawable.ic_ln_user)
         labels.forEachIndexed { index, name ->
             val item = column().apply {
                 gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = name
                 setOnClickListener { selectTab(index) }
             }
             val icon = ImageView(this).apply { setImageResource(icons[index]); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-            val text = label(name, 10f)
+            val text = label(name, 9.5f).apply { maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
             navIcons.add(icon); navLabels.add(text)
             val iconRow = FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(24)).apply { gravity = Gravity.CENTER }
@@ -461,27 +533,28 @@ class MainActivity : AppCompatActivity() {
             }
             item.addView(iconRow)
             item.addView(text, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
-            navigation.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            navigation.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
         }
     }
 
     private fun selectTab(index: Int) {
         val changed=activeTab!=index
-        activeTab = index.coerceIn(0, 4)
+        activeTab = index.coerceIn(0, TAB_COUNT - 1)
         screens.forEachIndexed { i, screen -> screen.visibility = if (i == activeTab) View.VISIBLE else View.GONE }
-        for (i in 0..4) {
+        for (i in 0 until TAB_COUNT) {
             val active = i == activeTab
             navigation.getChildAt(i).background = HelpdeskTheme.shape(this, if (active) HelpdeskTheme.blue else Color.TRANSPARENT, 22, Color.TRANSPARENT)
             navigation.getChildAt(i).isSelected = active
             navIcons[i].setColorFilter(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
             navLabels[i].setTextColor(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
         }
-        heading.text = listOf("HelpDesk", "Daftar tiket", "Chat tim", "Peta lapangan", "Profil")[activeTab]
-        swipe.isEnabled = activeTab != 3
+        heading.text = listOf("HelpDesk", "Daftar tiket", "Cek redaman", "Chat tim", "Peta lapangan", "Profil")[activeTab]
+        swipe.isEnabled = activeTab != TAB_MAP
         if (::activeTaskCard.isInitialized) activeTaskCard.setHostActive(dashboardResumed && activeTab == 0)
-        if (activeTab == 1) renderTickets()
-        if (activeTab == 2) { renderRooms(); refreshRooms() }
-        if (activeTab == 3) renderMap()
+        if (activeTab == TAB_TICKETS) renderTickets()
+        if (activeTab == TAB_REDAMAN && !cpeLoadedOnce && ::cpeView.isInitialized) runCpeLookup(cpeView.getCurrentQuery(), cpeView.getCurrentMode())
+        if (activeTab == TAB_CHAT) { renderRooms(); refreshRooms() }
+        if (activeTab == TAB_MAP) renderMap()
         if(changed && (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())) {
             screens[activeTab].apply { alpha=0f; translationY=dp(8).toFloat(); animate().alpha(1f).translationY(0f).setDuration(180).start() }
         }
@@ -521,7 +594,7 @@ class MainActivity : AppCompatActivity() {
         }
         renderStaffOverview()
         updateGpsUi(); updateSyncBanner(); renderTickets(); renderNotificationCount()
-        if (activeTab == 3) renderMap()
+        if (activeTab == TAB_MAP) renderMap()
     }
 
     private fun renderTickets() {
@@ -909,7 +982,7 @@ class MainActivity : AppCompatActivity() {
             val priorities = data.optJSONArray("priorities") ?: org.json.JSONArray()
             for (i in 0 until priorities.length()) { val p = priorities.getJSONObject(i); performancePanel.addView(label(p.optString("priority").uppercase() + " · " + p.optInt("count") + " tiket aktif", 12f, HelpdeskTheme.muted)) }
         }
-        gap(performancePanel, 8); button(performancePanel, "Pantau lokasi tim  ↗", true) { selectTab(3) }
+        gap(performancePanel, 8); button(performancePanel, "Pantau lokasi tim  ↗", true) { selectTab(TAB_MAP) }
     }
     private fun refreshStaffMap() {
         if (!managerRole || staffMapBusy || android.os.SystemClock.elapsedRealtime() - lastStaffMapRefresh < 15000) return
@@ -933,7 +1006,7 @@ class MainActivity : AppCompatActivity() {
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         staffMap?.onResume()
         ensureService(); refreshTickets(false); refreshRooms(); refreshStaffOverview()
-        if (managerRole && activeTab == 3) refreshStaffMap()
+        if (managerRole && activeTab == TAB_MAP) refreshStaffMap()
         val installer = getSharedPreferences("apk_installer", MODE_PRIVATE)
         val installResult = installer.getString("result", "").orEmpty()
         val previousRelease = runCatching { org.json.JSONObject(installer.getString("release", "").orEmpty()) }.getOrNull()
@@ -964,7 +1037,7 @@ class MainActivity : AppCompatActivity() {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastDataRefresh >= mobileConfiguration.refreshIntervalSeconds * 1000L) {
                     lastDataRefresh = now
-                    refreshTickets(false); if (activeTab == 2) refreshRooms()
+                    refreshTickets(false); if (activeTab == TAB_CHAT) refreshRooms()
                 }
             }
         }
@@ -982,7 +1055,12 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("report_completed", false) && ::swipe.isInitialized) {
             ticketFilter = "all"; query = ""; searchInput.setText("")
             allTickets = OfflineSyncManager.getCachedTickets(this)
-            selectTab(1); render(); refreshTickets(false)
+            selectTab(TAB_TICKETS); render(); refreshTickets(false)
+        }
+        val cpeQuery = intent.getStringExtra(EXTRA_CPE_QUERY)?.trim().orEmpty()
+        if (cpeQuery.isNotEmpty() && ::cpeView.isInitialized) {
+            selectTab(TAB_REDAMAN)
+            cpeView.setQueryAndSearch(cpeQuery)
         }
     }
     override fun onPause() {

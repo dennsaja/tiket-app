@@ -8,28 +8,7 @@ import { createMessageSchema } from "@/lib/validations";
 import { notifyNewMessage, getTicketParticipantIds } from "@/lib/notifications";
 import { notificationBus } from "@/lib/notifications/bus";
 
-// Check if user has permission to access department chat for this ticket
-async function canUserAccessDepartmentChat(
-  userId: string,
-  userRole: string,
-  ticket: any
-): Promise<boolean> {
-  if (userRole === "noc" || userRole === "owner" || userRole === "admin") return true;
-  if (userRole !== "agent") return false;
-
-  // Allowed only if the agent is assigned as primary lead or in ticket_assignees team
-  if (ticket.assigneeId === userId) return true;
-
-  const { ticketAssignees } = await import("@/lib/db/schema");
-  const assigned = await db.query.ticketAssignees.findFirst({
-    where: and(
-      eq(ticketAssignees.ticketId, ticket.id),
-      eq(ticketAssignees.userId, userId)
-    ),
-  });
-
-  return Boolean(assigned);
-}
+import { canUserAccessDepartmentChat } from "@/lib/auth/ticket-chat";
 
 // GET /api/chat/rooms/[ticketId] — Get all department chat messages
 export async function GET(
@@ -77,7 +56,8 @@ export async function GET(
         columns: { id: true, name: true, email: true, avatarUrl: true, role: true },
       },
       attachments: {
-        where: eq(attachments.isDeleted, false),
+        columns: { storagePath: false, storedName: false },
+        where: and(eq(attachments.ticketId, ticketId), eq(attachments.isDeleted, false)),
       },
     },
   });
@@ -162,7 +142,7 @@ export async function POST(
     .where(eq(tickets.id, ticketId));
 
   // Notify all assigned technicians & requester (excluding sender)
-  const participantIds = await getTicketParticipantIds(ticketId, userId);
+  const participantIds = await getTicketParticipantIds(ticketId, userId, true);
   if (participantIds.length > 0) {
     await notifyNewMessage(
       ticketId,

@@ -166,3 +166,109 @@ data class NotificationsPayload(
     val notifications: List<NotificationItem>,
     val unreadCount: Int
 )
+
+data class CpeOpticalData(
+    val rxPowerDbm: Double?,
+    val txPowerDbm: Double?,
+    val oltRxPowerDbm: Double?,
+    val temperatureC: Double?,
+    val voltageV: Double?,
+    val biasCurrentMa: Double?,
+    val health: String,
+    val healthLabel: String
+)
+
+data class CpeWanInterfaceData(
+    val name: String,
+    val connectionType: String,
+    val status: String,
+    val pppoeUsername: String?,
+    val ipv4: String?,
+    val ipv6: String?,
+    val macAddress: String?,
+    val vlanId: Int?,
+    val uptimeSeconds: Long?
+)
+
+data class CpeWanData(
+    val pppoeUsername: String?,
+    val connectionType: String?,
+    val status: String?,
+    val ipv4: String?,
+    val ipv6: String?,
+    val macAddress: String?,
+    val vlanId: Int?,
+    val gateway: String?,
+    val dnsServers: String?,
+    val uptimeSeconds: Long?,
+    val interfaces: List<CpeWanInterfaceData> = emptyList()
+)
+
+data class CpeSsidData(
+    val index: Int,
+    val band: String,
+    val ssid: String,
+    val enabled: Boolean,
+    val channel: String?,
+    val standard: String?,
+    val securityMode: String?,
+    val associatedCount: Int,
+    val bssid: String?
+)
+
+data class CpeConnectedHostData(
+    val hostName: String,
+    val ipAddress: String?,
+    val macAddress: String?,
+    val interfaceType: String,
+    val rssiDbm: Int?,
+    val active: Boolean
+)
+
+data class CpeLinkedTicketData(
+    val id: String,
+    val ticketNumber: Int,
+    val title: String,
+    val status: String,
+    val reporterName: String?,
+    val pppoeAccount: String?,
+    val ontSerialNumber: String?
+)
+
+data class CpeDeviceData(
+    val deviceId: String,
+    val serialNumber: String?,
+    val manufacturer: String?,
+    val model: String?,
+    val softwareVersion: String?,
+    val online: Boolean,
+    val lastInformAt: String?,
+    val uptimeSeconds: Long?,
+    val optical: CpeOpticalData,
+    val wan: CpeWanData,
+    val ssids: List<CpeSsidData>,
+    val connectedDevices: List<CpeConnectedHostData>,
+    val linkedTicket: CpeLinkedTicketData? = null
+)
+
+data class CpeConnectionState(
+    val configured: Boolean,
+    val reachable: Boolean,
+    val source: String,
+    val endpointMasked: String?,
+    val message: String
+)
+
+data class CpeLookupPayload(
+    val query: String,
+    val mode: String,
+    val connection: CpeConnectionState,
+    val devices: List<CpeDeviceData>,
+    val matchedTickets: List<CpeLinkedTicketData>
+)
+
+data class CpeRefreshPayload(
+    val refreshed: Boolean,
+    val message: String,
+    val device: CpeDeviceData?
+)

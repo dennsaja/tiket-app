@@ -83,6 +83,14 @@ export default function RegisterPage() {
   const [showConfirm, setShowConfirm] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
+  const [regOpen, setRegOpen] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/auth/registration-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { allowRegistration: false }))
+      .then((data) => setRegOpen(Boolean(data?.allowRegistration)))
+      .catch(() => setRegOpen(false));
+  }, []);
 
   const {
     register,
@@ -156,6 +164,23 @@ export default function RegisterPage() {
 
         {/* Form card (Vercel Style) */}
         <div className="auth-form-card rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-black">
+          {regOpen === false ? (
+            <div className="space-y-4 text-center py-4">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Pendaftaran Mandiri Dinonaktifkan
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Sistem HelpDesk berjalan dalam mode produksi tertutup. Silakan hubungi Administrator atau tim NOC untuk pembuatan akun Anda.
+              </p>
+              <Link
+                href="/login"
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-black px-5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+              >
+                Kembali ke Halaman Login
+              </Link>
+            </div>
+          ) : (
+          <>
           {serverError && (
             <Alert variant="error" className="mb-4 text-xs" onClose={() => setServerError(null)}>
               {serverError}
@@ -241,6 +266,8 @@ export default function RegisterPage() {
               Daftar Akun
             </Button>
           </form>
+          </>
+          )}
         </div>
 
         {/* Login link */}
