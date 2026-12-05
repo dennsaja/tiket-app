@@ -272,3 +272,45 @@ data class CpeRefreshPayload(
     val message: String,
     val device: CpeDeviceData?
 )
+
+data class OltSystemStatusData(
+    val oltId: String,
+    val oltName: String,
+    val host: String,
+    val reachable: Boolean,
+    val latencyMs: Int,
+    val sysName: String?,
+    val sysDescr: String?,
+    val uptimeSeconds: Long?,
+    val detectedVendor: String,
+    val onuCount: Int,
+    val message: String
+)
+
+data class OltOnuData(
+    val index: String,
+    val oltId: String,
+    val oltName: String,
+    val ponPort: String,
+    val onuId: String,
+    val name: String?,
+    val serialNumber: String?,
+    val macAddress: String?,
+    val status: String,
+    val statusRaw: String?,
+    val rxPowerDbm: Double?,
+    val txPowerDbm: Double?,
+    val oltRxPowerDbm: Double?,
+    val distanceMeters: Int?,
+    val lastDownCause: String?,
+    val health: String,
+    val healthLabel: String
+)
+
+data class OltLookupPayload(
+    val query: String,
+    val configured: Boolean,
+    val systemStatuses: List<OltSystemStatusData>,
+    val onus: List<OltOnuData>,
+    val matchedHint: String?
+)

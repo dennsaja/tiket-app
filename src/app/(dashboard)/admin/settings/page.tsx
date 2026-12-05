@@ -261,12 +261,20 @@ export default function AdminSettingsPage() {
               <Activity className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               Integrasi GenieACS (Cek Redaman, SSID, Perangkat &amp; WAN)
             </h2>
-            <Link
-              href="/diagnostics"
-              className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              Buka Tab Cek Redaman &rarr;
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/diagnostics?source=olt"
+                className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Kelola OLT SNMP &rarr;
+              </Link>
+              <Link
+                href="/diagnostics"
+                className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Buka Tab Cek Redaman &rarr;
+              </Link>
+            </div>
           </div>
 
           <Input

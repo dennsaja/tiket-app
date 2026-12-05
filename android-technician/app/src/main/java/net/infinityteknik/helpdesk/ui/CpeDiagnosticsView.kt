@@ -16,22 +16,29 @@ import java.util.Locale
 
 class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     var onSearchRequested: ((query: String, mode: String) -> Unit)? = null
+    var onOltSearchRequested: ((query: String, forceRefresh: Boolean) -> Unit)? = null
     var onRefreshDeviceRequested: ((deviceId: String) -> Unit)? = null
     var onOpenLinkedTicket: ((ticket: CpeLinkedTicketData) -> Unit)? = null
 
     private val root: LinearLayout
     private val statusPill: TextView
+    private val sourceTabs = linkedMapOf<String, TextView>()
+    private val searchPromptLabel: TextView
     private val searchInput: EditText
     private val searchButton: View
     private val resetButton: View
+    private val walkOltButton: View
+    private val modeScrollRow: HorizontalScrollView
     private val modeChips = linkedMapOf<String, TextView>()
     private val sectionChips = linkedMapOf<String, TextView>()
     private val dynamicContainer: LinearLayout
 
+    private var currentSource = "cpe" // "cpe" or "olt"
     private var currentMode = "all"
     private var currentSection = "all"
     private var selectedDeviceId: String? = null
     private var latestPayload: CpeLookupPayload? = null
+    private var latestOltPayload: OltLookupPayload? = null
     private var isLoading = false
     private var refreshingDeviceId: String? = null
 
@@ -49,7 +56,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         titleCol.addView(
             HelpdeskTheme.text(
                 context,
-                "Diagnostik optik, WAN/PPPoE, SSID, dan perangkat client",
+                "Diagnostik GenieACS & OLT SNMP (Redaman, WAN, SSID, ONU)",
                 12f,
                 HelpdeskTheme.muted
             )
@@ -62,19 +69,58 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         }
         headerRow.addView(statusPill, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         root.addView(headerRow)
-        gap(root, 16)
+        gap(root, 14)
+
+        // Source Switcher: CPE / GenieACS vs OLT SNMP
+        val sourceRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf(
+            "cpe" to "CPE / GenieACS",
+            "olt" to "OLT (SNMP)"
+        ).forEach { (key, title) ->
+            val tabBtn = HelpdeskTheme.text(context, title, 12f, HelpdeskTheme.text, true).apply {
+                gravity = Gravity.CENTER
+                minHeight = dp(42)
+                setPadding(dp(12), 0, dp(12), 0)
+                isFocusable = true
+                setOnClickListener {
+                    if (currentSource != key) {
+                        currentSource = key
+                        renderSourceTabs()
+                        if (key == "olt" && latestOltPayload == null) {
+                            triggerSearch(forceOltRefresh = false)
+                        } else if (key == "cpe" && latestPayload == null) {
+                            triggerSearch(forceOltRefresh = false)
+                        } else {
+                            renderStatusPillForActiveSource()
+                            renderContent()
+                        }
+                    }
+                }
+            }
+            sourceTabs[key] = tabBtn
+            sourceRow.addView(
+                tabBtn,
+                LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    if (key == "cpe") marginEnd = dp(6) else marginStart = dp(6)
+                }
+            )
+        }
+        root.addView(sourceRow)
+        gap(root, 14)
 
         // Search Panel
         val searchPanel = panel(16)
-        searchPanel.addView(
-            HelpdeskTheme.text(
-                context,
-                "Cari PPPoE Client / IP WAN / SN ONT",
-                12f,
-                HelpdeskTheme.muted,
-                true
-            )
+        searchPromptLabel = HelpdeskTheme.text(
+            context,
+            "Cari PPPoE Client / IP WAN / SN ONT",
+            12f,
+            HelpdeskTheme.muted,
+            true
         )
+        searchPanel.addView(searchPromptLabel)
         gap(searchPanel, 8)
 
         searchInput = EditText(context).apply {
@@ -87,10 +133,10 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            contentDescription = "Cari PPPoE client atau IP WAN"
+            contentDescription = "Cari PPPoE client, IP WAN, atau SN ONU"
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                    triggerSearch()
+                    triggerSearch(false)
                     true
                 } else false
             }
@@ -98,7 +144,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         searchPanel.addView(searchInput, LinearLayout.LayoutParams(-1, dp(48)))
         gap(searchPanel, 10)
 
-        // Mode Filter Chips
+        // Mode Filter Chips (CPE mode)
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -122,24 +168,28 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             modeChips[key] = chip
             modeRow.addView(chip, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(6) })
         }
-        searchPanel.addView(
-            HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(modeRow)
-            }
-        )
+        modeScrollRow = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(modeRow)
+        }
+        searchPanel.addView(modeScrollRow)
         gap(searchPanel, 12)
 
         val btnRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        searchButton = HelpdeskTheme.button(context, "Cek client", true) { triggerSearch() }
+        searchButton = HelpdeskTheme.button(context, "Cek client", true) { triggerSearch(false) }
+        walkOltButton = HelpdeskTheme.button(context, "Walk OLT", false) { triggerSearch(true) }
         resetButton = HelpdeskTheme.button(context, "Reset", false) {
             searchInput.setText("")
-            triggerSearch()
+            triggerSearch(false)
         }
         btnRow.addView(searchButton, LinearLayout.LayoutParams(0, dp(46), 1f))
+        btnRow.addView(
+            walkOltButton,
+            LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(8) }
+        )
         btnRow.addView(
             resetButton,
             LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(8) }
@@ -152,22 +202,24 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         root.addView(dynamicContainer)
 
         addView(root)
+        renderSourceTabs()
         renderModeChips()
         renderContent()
     }
 
     fun setQueryAndSearch(query: String) {
         searchInput.setText(query)
-        triggerSearch()
+        triggerSearch(false)
     }
 
+    fun getCurrentSource(): String = currentSource
     fun getCurrentQuery(): String = searchInput.text?.toString()?.trim().orEmpty()
-
     fun getCurrentMode(): String = currentMode
 
     fun setLoadingState(loading: Boolean) {
         isLoading = loading
         searchButton.isEnabled = !loading
+        walkOltButton.isEnabled = !loading
         renderContent()
     }
 
@@ -180,6 +232,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         latestPayload = payload
         isLoading = false
         searchButton.isEnabled = true
+        walkOltButton.isEnabled = true
         if (payload.devices.isNotEmpty()) {
             if (selectedDeviceId == null || payload.devices.none { it.deviceId == selectedDeviceId }) {
                 selectedDeviceId = payload.devices.first().deviceId
@@ -187,7 +240,16 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         } else {
             selectedDeviceId = null
         }
-        renderStatusPill(payload.connection)
+        renderStatusPillForActiveSource()
+        renderContent()
+    }
+
+    fun bindOltPayload(payload: OltLookupPayload) {
+        latestOltPayload = payload
+        isLoading = false
+        searchButton.isEnabled = true
+        walkOltButton.isEnabled = true
+        renderStatusPillForActiveSource()
         renderContent()
     }
 
@@ -204,6 +266,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         isLoading = false
         refreshingDeviceId = null
         searchButton.isEnabled = true
+        walkOltButton.isEnabled = true
         dynamicContainer.removeAllViews()
         val errPanel = panel(16).apply {
             background = HelpdeskTheme.shape(context, Color.rgb(42, 20, 26), 20, HelpdeskTheme.red)
@@ -214,9 +277,14 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         dynamicContainer.addView(errPanel)
     }
 
-    private fun triggerSearch() {
+    fun triggerSearch(forceOltRefresh: Boolean = false) {
         hideKeyboard()
-        onSearchRequested?.invoke(getCurrentQuery(), currentMode)
+        val q = getCurrentQuery()
+        if (currentSource == "olt") {
+            onOltSearchRequested?.invoke(q, forceOltRefresh)
+        } else {
+            onSearchRequested?.invoke(q, currentMode)
+        }
     }
 
     private fun hideKeyboard() {
@@ -230,6 +298,30 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     }
     private fun panel(padding: Int = 18) = HelpdeskTheme.column(context, padding).apply {
         background = HelpdeskTheme.shape(context)
+    }
+
+    private fun renderSourceTabs() {
+        sourceTabs.forEach { (key, btn) ->
+            val active = key == currentSource
+            btn.background = HelpdeskTheme.shape(
+                context,
+                if (active) HelpdeskTheme.blue else HelpdeskTheme.surface,
+                16,
+                if (active) HelpdeskTheme.blue else HelpdeskTheme.border
+            )
+            btn.setTextColor(if (active) Color.WHITE else HelpdeskTheme.muted)
+        }
+        if (currentSource == "olt") {
+            searchPromptLabel.text = "Cari ONU di OLT (SN ONT, MAC, Nama, Port PON, PPPoE)"
+            searchInput.hint = "Contoh: ZTEGC123456, HWTC..., budi, atau GPON 0/1/1"
+            modeScrollRow.visibility = View.GONE
+            walkOltButton.visibility = View.VISIBLE
+        } else {
+            searchPromptLabel.text = "Cari PPPoE Client / IP WAN / SN ONT"
+            searchInput.hint = "Contoh: user.pppoe, 103.x.x.x, atau ZTEGC..."
+            modeScrollRow.visibility = View.VISIBLE
+            walkOltButton.visibility = View.GONE
+        }
     }
 
     private fun renderModeChips() {
@@ -246,7 +338,43 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         }
     }
 
-    private fun renderStatusPill(conn: CpeConnectionState) {
+    private fun renderStatusPillForActiveSource() {
+        if (currentSource == "olt") {
+            val olt = latestOltPayload
+            if (olt == null) {
+                statusPill.text = "MEMUAT"
+                statusPill.setTextColor(HelpdeskTheme.muted)
+                statusPill.background = HelpdeskTheme.shape(context, HelpdeskTheme.surface, 14)
+                return
+            }
+            val anyReachable = olt.systemStatuses.any { it.reachable }
+            when {
+                !olt.configured -> {
+                    statusPill.text = "OLT BELUM SET"
+                    statusPill.setTextColor(HelpdeskTheme.amber)
+                    statusPill.background = HelpdeskTheme.shape(context, Color.rgb(44, 34, 18), 14, HelpdeskTheme.amber)
+                }
+                anyReachable -> {
+                    statusPill.text = "SNMP AKTIF"
+                    statusPill.setTextColor(HelpdeskTheme.green)
+                    statusPill.background = HelpdeskTheme.shape(context, Color.rgb(18, 42, 32), 14, HelpdeskTheme.green)
+                }
+                else -> {
+                    statusPill.text = "OLT TIMEOUT"
+                    statusPill.setTextColor(HelpdeskTheme.red)
+                    statusPill.background = HelpdeskTheme.shape(context, Color.rgb(45, 22, 27), 14, HelpdeskTheme.red)
+                }
+            }
+            return
+        }
+
+        val conn = latestPayload?.connection
+        if (conn == null) {
+            statusPill.text = "MEMUAT"
+            statusPill.setTextColor(HelpdeskTheme.muted)
+            statusPill.background = HelpdeskTheme.shape(context, HelpdeskTheme.surface, 14)
+            return
+        }
         when {
             conn.configured && conn.reachable -> {
                 statusPill.text = "GENIEACS AKTIF"
@@ -269,6 +397,11 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     private fun renderContent() {
         resetButton.visibility = if (getCurrentQuery().isNotEmpty()) View.VISIBLE else View.GONE
         dynamicContainer.removeAllViews()
+
+        if (currentSource == "olt") {
+            renderOltContent()
+            return
+        }
 
         if (isLoading && latestPayload == null) {
             val loadingCard = panel(22)
@@ -300,7 +433,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             standbyBanner.addView(
                 HelpdeskTheme.text(
                     context,
-                    "Modul cek redaman optik, WAN/PPPoE, WiFi SSID, dan perangkat terhubung sudah aktif. Hubungkan URL server GenieACS NBI melalui menu Pengaturan Sistem di Web HelpDesk kapan saja.",
+                    "Modul cek redaman optik, WAN/PPPoE, WiFi SSID, dan perangkat terhubung sudah aktif. Hubungkan URL server GenieACS NBI melalui Pengaturan Sistem di Web HelpDesk, atau gunakan tab OLT (SNMP) di atas.",
                     11.5f,
                     HelpdeskTheme.text
                 )
@@ -407,7 +540,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             gap(dynamicContainer, 14)
         }
 
-        // Selected Device Summary + Live Refresh Action
+        // Selected Device Summary + Live Refresh + Cross-Check OLT Action
         val hero = panel(18).apply { background = OrbitBackdrop() }
         val topBadgeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -453,6 +586,23 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             if (!isRefreshingThis) onRefreshDeviceRequested?.invoke(selected.deviceId)
         }.apply { isEnabled = !isRefreshingThis }
         hero.addView(refreshBtn, LinearLayout.LayoutParams(-1, dp(46)))
+
+        val snOrPppoe = selected.serialNumber ?: selected.wan.pppoeUsername
+        if (!snOrPppoe.isNullOrBlank()) {
+            gap(hero, 8)
+            val checkOltBtn = HelpdeskTheme.button(
+                context,
+                "Cek ONU ini di OLT SNMP  ↗",
+                false
+            ) {
+                currentSource = "olt"
+                renderSourceTabs()
+                searchInput.setText(snOrPppoe)
+                triggerSearch(false)
+            }
+            hero.addView(checkOltBtn, LinearLayout.LayoutParams(-1, dp(44)))
+        }
+
         dynamicContainer.addView(hero)
         gap(dynamicContainer, 14)
 
@@ -507,6 +657,193 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         if (currentSection == "all" || currentSection == "devices") {
             renderConnectedDevicesCard(selected)
             gap(dynamicContainer, 14)
+        }
+    }
+
+    private fun renderOltContent() {
+        if (isLoading && latestOltPayload == null) {
+            val loadingCard = panel(22)
+            loadingCard.gravity = Gravity.CENTER
+            loadingCard.addView(ProgressBar(context))
+            gap(loadingCard, 10)
+            loadingCard.addView(
+                HelpdeskTheme.text(context, "Melakukan SNMP walk ke perangkat OLT...", 12f, HelpdeskTheme.muted)
+            )
+            dynamicContainer.addView(loadingCard)
+            return
+        }
+
+        val payload = latestOltPayload
+        if (payload == null || !payload.configured) {
+            val infoBox = panel(18).apply {
+                background = HelpdeskTheme.shape(context, Color.rgb(26, 31, 52), 20, Color.rgb(58, 79, 138))
+            }
+            infoBox.addView(
+                HelpdeskTheme.text(
+                    context,
+                    "OLT SNMP Belum Dikonfigurasi",
+                    14f,
+                    Color.rgb(172, 189, 255),
+                    true
+                )
+            )
+            gap(infoBox, 6)
+            infoBox.addView(
+                HelpdeskTheme.text(
+                    context,
+                    "Fitur ini mendukung ZTE (C300/C320), Huawei (MA5600/5800), CTC EPON (Hioso/C-Data/HSGQ/BDCOM), VSOL EPON/GPON, dan Custom OID. Tambahkan IP & Community SNMP OLT melalui Web HelpDesk -> Cek redaman -> Kelola OLT SNMP.",
+                    12f,
+                    HelpdeskTheme.text
+                )
+            )
+            dynamicContainer.addView(infoBox)
+            return
+        }
+
+        if (!payload.matchedHint.isNullOrBlank()) {
+            val hintCard = panel(12)
+            hintCard.addView(HelpdeskTheme.text(context, payload.matchedHint, 11.5f, Color.rgb(156, 174, 255), true))
+            dynamicContainer.addView(hintCard)
+            gap(dynamicContainer, 10)
+        }
+
+        // OLT Status Summary Cards
+        payload.systemStatuses.forEach { st ->
+            val card = panel(14)
+            val top = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            top.addView(
+                HelpdeskTheme.text(context, "${st.oltName} (${st.host})", 13f, bold = true),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            top.addView(
+                HelpdeskTheme.text(
+                    context,
+                    if (st.reachable) "AKTIF · ${st.latencyMs}ms" else "TIMEOUT",
+                    10f,
+                    if (st.reachable) HelpdeskTheme.green else HelpdeskTheme.red,
+                    true
+                )
+            )
+            card.addView(top)
+            gap(card, 4)
+            card.addView(
+                HelpdeskTheme.text(
+                    context,
+                    st.sysDescr ?: st.message,
+                    11f,
+                    HelpdeskTheme.muted
+                )
+            )
+            gap(card, 4)
+            card.addView(
+                HelpdeskTheme.text(
+                    context,
+                    "Uptime: ${formatDuration(st.uptimeSeconds)} · ${st.onuCount} ONU terbaca · ${st.detectedVendor}",
+                    10.5f,
+                    HelpdeskTheme.muted
+                )
+            )
+            dynamicContainer.addView(card)
+            gap(dynamicContainer, 10)
+        }
+
+        if (payload.onus.isEmpty()) {
+            val emptyBox = panel(18)
+            emptyBox.addView(HelpdeskTheme.text(context, "Belum ada ONU yang cocok", 14f, bold = true))
+            gap(emptyBox, 6)
+            emptyBox.addView(
+                HelpdeskTheme.text(
+                    context,
+                    if (getCurrentQuery().isNotEmpty())
+                        "Tidak ada ONU pada OLT yang cocok dengan \"${getCurrentQuery()}\"."
+                    else
+                        "Belum ada ONU terbaca dari OLT. Pastikan port UDP 161 & community read-only OLT mengizinkan koneksi server HelpDesk.",
+                    12f,
+                    HelpdeskTheme.muted
+                )
+            )
+            dynamicContainer.addView(emptyBox)
+            return
+        }
+
+        dynamicContainer.addView(
+            HelpdeskTheme.text(
+                context,
+                "HASIL PEMBACAAN ONU OLT (${payload.onus.size})",
+                11f,
+                Color.rgb(156, 174, 255),
+                true
+            )
+        )
+        gap(dynamicContainer, 10)
+
+        payload.onus.forEach { onu ->
+            val card = panel(16)
+            val top = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            top.addView(
+                HelpdeskTheme.text(context, onu.name ?: "ONU-${onu.onuId}", 15f, bold = true),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            val (stLabel, stColor) = when (onu.status) {
+                "online" -> "ONLINE" to HelpdeskTheme.green
+                "los" -> "LOS" to HelpdeskTheme.red
+                "dying_gasp" -> "DYING GASP" to HelpdeskTheme.amber
+                "offline" -> "OFFLINE" to HelpdeskTheme.muted
+                else -> "UNKNOWN" to HelpdeskTheme.muted
+            }
+            top.addView(HelpdeskTheme.text(context, stLabel, 10.5f, stColor, true))
+            card.addView(top)
+            gap(card, 4)
+
+            card.addView(
+                HelpdeskTheme.text(
+                    context,
+                    "${onu.oltName} · ${onu.ponPort} · ONU ${onu.onuId}",
+                    11.5f,
+                    HelpdeskTheme.muted
+                )
+            )
+            gap(card, 10)
+
+            val rxStr = onu.rxPowerDbm?.let { String.format(Locale.US, "%.2f dBm", it) } ?: "—"
+            val rxRow = HelpdeskTheme.text(
+                context,
+                "RX ONT: $rxStr (${onu.healthLabel})",
+                14f,
+                opticalColor(onu.health),
+                true
+            )
+            card.addView(rxRow)
+            gap(card, 8)
+
+            val snOrMac = onu.serialNumber ?: onu.macAddress
+            if (!snOrMac.isNullOrBlank()) {
+                addKeyValueRow(card, "SN / MAC", snOrMac, copyable = true)
+            }
+            addKeyValueRow(
+                card,
+                "OLT RX / ONT TX",
+                (onu.oltRxPowerDbm?.let { String.format(Locale.US, "%.2f dBm", it) } ?: "—") +
+                    " / " +
+                    (onu.txPowerDbm?.let { String.format(Locale.US, "%.2f dBm", it) } ?: "—")
+            )
+            addKeyValueRow(
+                card,
+                "Jarak Kabel",
+                onu.distanceMeters?.let { "$it meter" } ?: "—"
+            )
+            if (!onu.lastDownCause.isNullOrBlank()) {
+                addKeyValueRow(card, "Down Terakhir", onu.lastDownCause)
+            }
+
+            dynamicContainer.addView(card)
+            gap(dynamicContainer, 12)
         }
     }
 
@@ -709,7 +1046,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 if (payload?.connection?.configured == true)
                     "Masukkan username PPPoE, alamat IP WAN, atau Serial Number ONT di atas untuk membaca redaman dan daftar perangkat client."
                 else
-                    "Masukkan username PPPoE atau nomor pelanggan untuk mencari tiket terkait. Saat GenieACS telah dihubungkan oleh NOC, keempat modul diagnostik di bawah akan menampilkan data ONT secara langsung.",
+                    "Masukkan username PPPoE atau nomor pelanggan untuk mencari tiket terkait, atau beralih ke tab OLT (SNMP) di atas untuk membaca ONU langsung dari OLT.",
                 12f,
                 HelpdeskTheme.muted
             )

@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.8.0: Tab baru Cek Redaman Client untuk pemeriksaan redaman optik RX/TX, WAN/PPPoE, WiFi SSID, perangkat terhubung, dan pencarian PPPoE client / IP WAN siap integrasi GenieACS.",
+    releaseNotes: "v3.9.0: Dukungan penuh OLT SNMP (ZTE, Huawei, CTC EPON, VSOL, Hioso, C-Data, Custom OID) di tab Cek Redaman bersama GenieACS untuk membaca status ONU, redaman OLT/ONT, jarak kabel, dan diagnostik client.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));

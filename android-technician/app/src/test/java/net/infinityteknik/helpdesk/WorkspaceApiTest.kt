@@ -124,4 +124,62 @@ class WorkspaceApiTest {
             assertEquals("iPhone-Budi", dev.connectedDevices.first().hostName)
         } finally { server.shutdown() }
     }
+
+    @Test fun oltSnmpLookupParsesOnuStatusOpticalPowerAndDistance() = runBlocking {
+        val server = MockWebServer(); server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""
+                {
+                  "query": "ZTEGC",
+                  "configured": true,
+                  "matchedHint": "Dicocokkan dengan SN ONT tiket: ZTEGC1234567",
+                  "systemStatuses": [{
+                    "oltId": "olt-1",
+                    "oltName": "OLT Pusat C320",
+                    "host": "10.10.10.2",
+                    "reachable": true,
+                    "latencyMs": 32,
+                    "sysName": "OLT-PUSAT",
+                    "sysDescr": "ZTE ZXA10 C320",
+                    "uptimeSeconds": 86400,
+                    "detectedVendor": "zte_gpon",
+                    "onuCount": 1,
+                    "message": "Terhubung"
+                  }],
+                  "onus": [{
+                    "index": "268501248.1",
+                    "oltId": "olt-1",
+                    "oltName": "OLT Pusat C320",
+                    "ponPort": "gpon-olt_1/1/1/1",
+                    "onuId": "1",
+                    "name": "Budi_Rumah",
+                    "serialNumber": "ZTEGC1234567",
+                    "macAddress": null,
+                    "status": "los",
+                    "statusRaw": "LOS (2)",
+                    "rxPowerDbm": -31.2,
+                    "txPowerDbm": null,
+                    "oltRxPowerDbm": -32.0,
+                    "distanceMeters": 1450,
+                    "lastDownCause": "LOS",
+                    "health": "critical",
+                    "healthLabel": "Kritis / Potensi LOS"
+                  }]
+                }
+            """.trimIndent()))
+
+            val baseUrl = server.url("/").toString().trimEnd('/')
+            val payload = ApiClient.lookupOltOnus(baseUrl, "tech-token", "ZTEGC", forceRefresh = true).getOrThrow()
+            val req = server.takeRequest()
+            assertEquals("/api/diagnostics/olt?q=ZTEGC&refresh=1", req.path)
+            assertTrue(payload.configured)
+            assertEquals(1, payload.systemStatuses.size)
+            assertEquals("OLT Pusat C320", payload.systemStatuses.first().oltName)
+            assertEquals(1, payload.onus.size)
+            val onu = payload.onus.first()
+            assertEquals("los", onu.status)
+            assertEquals(-31.2, onu.rxPowerDbm!!, 0.01)
+            assertEquals(1450, onu.distanceMeters)
+        } finally { server.shutdown() }
+    }
 }

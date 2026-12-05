@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
         swipe.setOnRefreshListener {
             when (activeTab) {
                 TAB_CHAT -> { swipe.isRefreshing = false; refreshRooms() }
-                TAB_REDAMAN -> { swipe.isRefreshing = false; runCpeLookup(cpeView.getCurrentQuery(), cpeView.getCurrentMode()) }
+                TAB_REDAMAN -> { swipe.isRefreshing = false; cpeView.triggerSearch(cpeView.getCurrentSource() == "olt") }
                 else -> refreshTickets(true)
             }
         }
@@ -401,6 +401,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildRedaman() {
         cpeView = CpeDiagnosticsView(this).apply {
             onSearchRequested = { q, mode -> runCpeLookup(q, mode) }
+            onOltSearchRequested = { q, forceRefresh -> runOltLookup(q, forceRefresh) }
             onRefreshDeviceRequested = { deviceId -> refreshCpeDevice(deviceId) }
             onOpenLinkedTicket = { linked ->
                 val cached = allTickets.firstOrNull { it.id == linked.id }
@@ -442,6 +443,24 @@ class MainActivity : AppCompatActivity() {
                     toast(result.message)
                 }
                 .onFailure { cpeView.setRefreshingDevice(null); toast(it.message ?: "Gagal menyegarkan parameter ONT") }
+        }
+    }
+
+    private fun runOltLookup(query: String, forceRefresh: Boolean) {
+        if (cpeBusy) return
+        val token = session.token ?: return
+        if (!OfflineSyncManager.isOnline(this)) { cpeView.showError("Perangkat sedang offline. Sambungkan internet lalu coba lagi."); return }
+        cpeBusy = true
+        cpeView.setLoadingState(true)
+        lifecycleScope.launch {
+            try {
+                ApiClient.lookupOltOnus(session.serverUrl, token, query, forceRefresh)
+                    .onSuccess { if (session.token == token) cpeView.bindOltPayload(it) }
+                    .onFailure { error ->
+                        if (error is ApiException && error.statusCode == 401) { expireSession(); return@onFailure }
+                        cpeView.showError(error.message ?: "Data OLT SNMP belum dapat dimuat.")
+                    }
+            } finally { cpeBusy = false }
         }
     }
     private fun buildMap() {

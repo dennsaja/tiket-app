@@ -1,14 +1,14 @@
 {
-  "versionCode": 20,
-  "versionName": "3.8.0",
+  "versionCode": 21,
+  "versionName": "3.9.0",
   "minSupportedVersion": 1,
   "downloadUrl": "/downloads/helpdesk-teknisi.apk",
-  "updatedAt": "2026-12-05T03:19:55.588Z",
-  "sha256": "e723b9a0c5e403fdb7ee140c55bacb31fc4b616e940d4b44c6a4e1e4ed010568",
-  "fileSizeBytes": 6200377,
-  "androidSourceSha256": "a1400ab94a9ecc89a636e52cd20365eca6e8bb9c0a13075aefa92ab870c720c4",
+  "updatedAt": "2026-12-05T05:40:19.243Z",
+  "sha256": "3736a60d981b19de9ed3b09a896670c1f4ab5a2e592bd148c528b256f74cce22",
+  "fileSizeBytes": 6209128,
+  "androidSourceSha256": "bd3c8039133d3a2fdaa345e3f5c8d730fd0cb42756ce43a12fccdecd10bb3404",
   "apiOrigin": "https://helpdesk.infinityteknik.net",
   "frontendOrigin": "https://helpdesk.infinityteknik.net",
   "cdnOrigin": "https://helpdesk.infinityteknik.net",
-  "releaseNotes": "v3.8.0: Tab baru Cek Redaman Client untuk pemeriksaan redaman optik RX/TX, WAN/PPPoE, WiFi SSID, perangkat terhubung, dan pencarian PPPoE client / IP WAN siap integrasi GenieACS."
+  "releaseNotes": "v3.9.0: Dukungan penuh OLT SNMP (ZTE, Huawei, CTC EPON, VSOL, Hioso, C-Data, Custom OID) di tab Cek Redaman bersama GenieACS untuk membaca status ONU, redaman OLT/ONT, jarak kabel, dan diagnostik client."
 }

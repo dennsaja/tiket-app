@@ -949,6 +949,75 @@ object ApiClient {
         }
     }
 
+    fun parseOltLookup(raw: String): OltLookupPayload {
+        val json = JSONObject(raw)
+        val sysArr = json.optJSONArray("systemStatuses") ?: JSONArray()
+        val statuses = (0 until sysArr.length()).mapNotNull { idx ->
+            val o = sysArr.optJSONObject(idx) ?: return@mapNotNull null
+            OltSystemStatusData(
+                oltId = o.optString("oltId"),
+                oltName = o.optString("oltName", "OLT"),
+                host = o.optString("host", ""),
+                reachable = o.optBoolean("reachable", false),
+                latencyMs = o.optInt("latencyMs", 0),
+                sysName = o.optNullableString("sysName"),
+                sysDescr = o.optNullableString("sysDescr"),
+                uptimeSeconds = o.optNullableLong("uptimeSeconds"),
+                detectedVendor = o.optString("detectedVendor", "auto"),
+                onuCount = o.optInt("onuCount", 0),
+                message = o.optString("message", "")
+            )
+        }
+        val onuArr = json.optJSONArray("onus") ?: JSONArray()
+        val onus = (0 until onuArr.length()).mapNotNull { idx ->
+            val o = onuArr.optJSONObject(idx) ?: return@mapNotNull null
+            OltOnuData(
+                index = o.optString("index"),
+                oltId = o.optString("oltId"),
+                oltName = o.optString("oltName", "OLT"),
+                ponPort = o.optString("ponPort", "PON"),
+                onuId = o.optString("onuId", ""),
+                name = o.optNullableString("name"),
+                serialNumber = o.optNullableString("serialNumber"),
+                macAddress = o.optNullableString("macAddress"),
+                status = o.optString("status", "unknown"),
+                statusRaw = o.optNullableString("statusRaw"),
+                rxPowerDbm = o.optNullableDouble("rxPowerDbm"),
+                txPowerDbm = o.optNullableDouble("txPowerDbm"),
+                oltRxPowerDbm = o.optNullableDouble("oltRxPowerDbm"),
+                distanceMeters = o.optNullableInt("distanceMeters"),
+                lastDownCause = o.optNullableString("lastDownCause"),
+                health = o.optString("health", "unknown"),
+                healthLabel = o.optString("healthLabel", "Belum Terbaca")
+            )
+        }
+        return OltLookupPayload(
+            query = json.optString("query", ""),
+            configured = json.optBoolean("configured", false),
+            systemStatuses = statuses,
+            onus = onus,
+            matchedHint = json.optNullableString("matchedHint")
+        )
+    }
+
+    suspend fun lookupOltOnus(
+        serverUrl: String,
+        token: String,
+        query: String,
+        forceRefresh: Boolean = false
+    ): Result<OltLookupPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encodedQuery = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+            val refreshFlag = if (forceRefresh) "&refresh=1" else ""
+            val request = Request.Builder()
+                .url("$serverUrl/api/diagnostics/olt?q=$encodedQuery$refreshFlag")
+                .addHeader("Authorization", "Bearer $token")
+                .header("Cache-Control", "no-cache")
+                .build()
+            parseOltLookup(jsonResponse(request))
+        }
+    }
+
     suspend fun markAllNotificationsRead(serverUrl: String, token: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {

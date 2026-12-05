@@ -33,10 +33,13 @@ import {
   Copy,
   Router,
   Ticket as TicketIcon,
+  Network,
 } from "lucide-react";
+import { OltSnmpPanel } from "./olt-snmp-panel";
 import toast from "react-hot-toast";
 
 type DetailSection = "optical" | "wan" | "ssid" | "devices";
+type DiagnosticSource = "cpe" | "olt";
 
 function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
@@ -72,6 +75,9 @@ function CpeDiagnosticsContent() {
   const isManager = role === "noc" || role === "owner";
 
   const initialQuery = searchParams.get("q") || "";
+  const initialSource: DiagnosticSource = searchParams.get("source") === "olt" ? "olt" : "cpe";
+  const [sourceTab, setSourceTab] = React.useState<DiagnosticSource>(initialSource);
+  const [oltPresetQuery, setOltPresetQuery] = React.useState(initialQuery);
   const [query, setQuery] = React.useState(initialQuery);
   const [mode, setMode] = React.useState<CpeSearchMode>("all");
   const [loading, setLoading] = React.useState(true);
@@ -266,12 +272,12 @@ function CpeDiagnosticsContent() {
             Cek Redaman &amp; Diagnostik Client
           </h1>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Periksa redaman optik RX/TX, status WAN/PPPoE, nama WiFi (SSID), dan perangkat terhubung melalui GenieACS TR-069
+            Periksa redaman optik, WAN/PPPoE, WiFi SSID, perangkat terhubung (GenieACS TR-069), serta status ONU langsung dari OLT (SNMP)
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {connection && (
+          {sourceTab === "cpe" && connection && (
             <Badge
               variant={
                 connection.configured && connection.reachable
@@ -290,7 +296,7 @@ function CpeDiagnosticsContent() {
                   : "Siap Hubungkan GenieACS"}
             </Badge>
           )}
-          {isManager && (
+          {sourceTab === "cpe" && isManager && (
             <Button
               type="button"
               variant="outline"
@@ -304,6 +310,51 @@ function CpeDiagnosticsContent() {
         </div>
       </div>
 
+      {/* Primary Source Switcher (CPE GenieACS vs OLT SNMP) */}
+      <div
+        role="tablist"
+        aria-label="Sumber pemeriksaan redaman client"
+        className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-0"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sourceTab === "cpe"}
+          onClick={() => setSourceTab("cpe")}
+          className={cn(
+            "relative flex items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors",
+            sourceTab === "cpe"
+              ? "text-blue-600 dark:text-blue-400 after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-blue-600 dark:after:border-blue-400"
+              : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+          )}
+        >
+          <Router className="h-3.5 w-3.5" />
+          CPE / GenieACS (PPPoE · SSID · Host)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sourceTab === "olt"}
+          onClick={() => {
+            if (query.trim()) setOltPresetQuery(query.trim());
+            setSourceTab("olt");
+          }}
+          className={cn(
+            "relative flex items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors",
+            sourceTab === "olt"
+              ? "text-blue-600 dark:text-blue-400 after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-blue-600 dark:after:border-blue-400"
+              : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+          )}
+        >
+          <Network className="h-3.5 w-3.5" />
+          OLT SNMP (ONU · Redaman OLT · Jarak)
+        </button>
+      </div>
+
+      {sourceTab === "olt" ? (
+        <OltSnmpPanel isManager={isManager} initialQuery={oltPresetQuery} />
+      ) : (
+      <>
       {/* Search Bar (<search> semantic landmark per Modern Web Guidance) */}
       <search className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-black">
         <form
@@ -585,7 +636,23 @@ function CpeDiagnosticsContent() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(selectedDevice.serialNumber || selectedDevice.wan.pppoeUsername) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setOltPresetQuery(
+                          selectedDevice.serialNumber || selectedDevice.wan.pppoeUsername || ""
+                        );
+                        setSourceTab("olt");
+                      }}
+                      leftIcon={<Network className="h-3.5 w-3.5" />}
+                    >
+                      Cek via OLT SNMP
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
@@ -1108,6 +1175,8 @@ function CpeDiagnosticsContent() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
 
       {/* GenieACS Quick Setup Modal (NOC / Owner) */}
