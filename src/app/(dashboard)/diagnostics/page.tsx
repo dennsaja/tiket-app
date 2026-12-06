@@ -40,6 +40,7 @@ import toast from "react-hot-toast";
 
 type DetailSection = "optical" | "wan" | "ssid" | "devices";
 type DiagnosticSource = "cpe" | "olt";
+type OntStatusFilter = "all" | "online" | "offline";
 
 function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
@@ -80,6 +81,7 @@ function CpeDiagnosticsContent() {
   const [oltPresetQuery, setOltPresetQuery] = React.useState(initialQuery);
   const [query, setQuery] = React.useState(initialQuery);
   const [mode, setMode] = React.useState<CpeSearchMode>("all");
+  const [statusFilter, setStatusFilter] = React.useState<OntStatusFilter>("all");
   const [loading, setLoading] = React.useState(true);
   const [refreshingId, setRefreshingId] = React.useState<string | null>(null);
   const [connection, setConnection] = React.useState<GenieAcsConnectionStatus | null>(null);
@@ -241,8 +243,17 @@ function CpeDiagnosticsContent() {
     toast.success(`${labelName} disalin`);
   };
 
+  const filteredDevices = React.useMemo(() => {
+    if (statusFilter === "online") return devices.filter((d) => d.online);
+    if (statusFilter === "offline") return devices.filter((d) => !d.online);
+    return devices;
+  }, [devices, statusFilter]);
+
+  const onlineDevicesCount = React.useMemo(() => devices.filter((d) => d.online).length, [devices]);
+  const offlineDevicesCount = devices.length - onlineDevicesCount;
+
   const selectedDevice =
-    devices.find((d) => d.deviceId === selectedId) || devices[0] || null;
+    filteredDevices.find((d) => d.deviceId === selectedId) || filteredDevices[0] || null;
 
   const modeOptions: Array<{ value: CpeSearchMode; label: string }> = [
     { value: "all", label: "Semua (PPPoE / WAN / SN)" },
@@ -423,37 +434,80 @@ function CpeDiagnosticsContent() {
             </div>
           </div>
 
-          {/* Search Scope Radio Filter (2-5 options exposed directly for zero-click scanning) */}
-          <fieldset className="flex flex-wrap items-center gap-2 pt-1">
-            <legend className="sr-only">Filter mode pencarian</legend>
-            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-1">
-              Filter Pencarian:
-            </span>
-            {modeOptions.map((opt) => {
-              const checked = mode === opt.value;
-              return (
-                <label
-                  key={opt.value}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors",
-                    checked
-                      ? "border-blue-600 bg-blue-600 text-white"
-                      : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="mode"
-                    value={opt.value}
-                    checked={checked}
-                    onChange={() => setMode(opt.value)}
-                    className="sr-only"
-                  />
-                  {opt.label}
-                </label>
-              );
-            })}
-          </fieldset>
+          {/* Search Scope + ONT Online/Offline Status Filter */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pt-1">
+            <fieldset className="flex flex-wrap items-center gap-2">
+              <legend className="sr-only">Filter mode pencarian</legend>
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-1">
+                Filter Pencarian:
+              </span>
+              {modeOptions.map((opt) => {
+                const checked = mode === opt.value;
+                return (
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors",
+                      checked
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="mode"
+                      value={opt.value}
+                      checked={checked}
+                      onChange={() => setMode(opt.value)}
+                      className="sr-only"
+                    />
+                    {opt.label}
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <fieldset className="flex flex-wrap items-center gap-1.5">
+              <legend className="sr-only">Filter status online offline ONT</legend>
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-1">
+                Status ONT:
+              </span>
+              {(
+                [
+                  { value: "all", label: `Semua (${devices.length})` },
+                  { value: "online", label: `Online (${onlineDevicesCount})` },
+                  { value: "offline", label: `Offline (${offlineDevicesCount})` },
+                ] as Array<{ value: OntStatusFilter; label: string }>
+              ).map((opt) => {
+                const checked = statusFilter === opt.value;
+                return (
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors",
+                      checked
+                        ? opt.value === "online"
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : opt.value === "offline"
+                            ? "border-red-600 bg-red-600 text-white"
+                            : "border-blue-600 bg-blue-600 text-white"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="ontStatusFilter"
+                      value={opt.value}
+                      checked={checked}
+                      onChange={() => setStatusFilter(opt.value)}
+                      className="sr-only"
+                    />
+                    {opt.label}
+                  </label>
+                );
+              })}
+            </fieldset>
+          </div>
         </form>
       </search>
 
@@ -558,11 +612,11 @@ function CpeDiagnosticsContent() {
           <div className="lg:col-span-4 space-y-2.5">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Daftar Perangkat ONT ({devices.length})
+                Daftar Perangkat ONT ({filteredDevices.length})
               </h2>
             </div>
             <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
-              {devices.map((dev) => {
+              {filteredDevices.map((dev) => {
                 const active = dev.deviceId === selectedDevice.deviceId;
                 return (
                   <button
@@ -1122,15 +1176,26 @@ function CpeDiagnosticsContent() {
           <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-black space-y-2">
             <Router className="h-8 w-8 mx-auto text-zinc-400" />
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {query.trim()
-                ? `Tidak ditemukan perangkat ONT untuk "${query.trim()}"`
-                : "Cari Akun PPPoE atau IP WAN Pelanggan"}
+              {statusFilter !== "all" && devices.length > 0
+                ? `Tidak ada ONT berstatus ${statusFilter === "online" ? "Online" : "Offline"} (${devices.length} total)`
+                : query.trim()
+                  ? `Tidak ditemukan perangkat ONT untuk "${query.trim()}"`
+                  : "Cari Akun PPPoE atau IP WAN Pelanggan"}
             </h2>
             <p className="text-xs text-zinc-500 max-w-lg mx-auto">
-              {connection?.configured
-                ? "Masukkan username PPPoE, alamat IP WAN, atau Serial Number ONT di kolom pencarian di atas untuk menampilkan telemetri perangkat secara real-time."
-                : "Masukkan username PPPoE atau IP WAN untuk mencari tiket terkait. Setelah server GenieACS NBI dihubungkan, parameter optik dan jaringan client otomatis ditampilkan pada 4 modul di bawah ini."}
+              {statusFilter !== "all" && devices.length > 0
+                ? "Ubah filter status ke Semua ONT untuk melihat seluruh perangkat yang terbaca."
+                : connection?.configured
+                  ? "Masukkan username PPPoE, alamat IP WAN, atau Serial Number ONT di kolom pencarian di atas untuk menampilkan telemetri perangkat secara real-time."
+                  : "Masukkan username PPPoE atau IP WAN untuk mencari tiket terkait. Setelah server GenieACS NBI dihubungkan, parameter optik dan jaringan client otomatis ditampilkan pada 4 modul di bawah ini."}
             </p>
+            {statusFilter !== "all" && devices.length > 0 && (
+              <div className="pt-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setStatusFilter("all")}>
+                  Tampilkan Semua ONT
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

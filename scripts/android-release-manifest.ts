@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.9.0: Dukungan penuh OLT SNMP (ZTE, Huawei, CTC EPON, VSOL, Hioso, C-Data, Custom OID) di tab Cek Redaman bersama GenieACS untuk membaca status ONU, redaman OLT/ONT, jarak kabel, dan diagnostik client.",
+    releaseNotes: "v3.10.0: Penyelarasan font & tampilan tab Cek Redaman dengan web, filter status ONT/ONU Online & Offline, popup update langsung untuk seluruh role (diarahkan ke tab Pengaturan jika ditunda), serta upgrade in-place tanpa install ulang.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));

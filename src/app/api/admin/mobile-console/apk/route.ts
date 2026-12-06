@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth/get-user";
 import { availableApk, publishedApk, pushApk, apkReceipts } from "@/lib/mobile-console/apk";
+import { getTeamAndroidUpdateStatus } from "@/lib/mobile-console/account-status";
 import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { createAuditLog, getClientIp } from "@/lib/audit";
 export const runtime = "nodejs";
@@ -9,8 +10,13 @@ const headers = { "Cache-Control": "private, no-store" };
 export async function GET(req: NextRequest) {
   const actor = await getAuthUser(req);
   if (!actor || !["noc", "owner"].includes(actor.role)) return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  const [available, published, receipts] = await Promise.all([availableApk(), publishedApk(), apkReceipts()]);
-  return NextResponse.json({ available, published, receipts }, { headers });
+  const [available, published, receipts, teamStatus] = await Promise.all([
+    availableApk(),
+    publishedApk(),
+    apkReceipts(),
+    getTeamAndroidUpdateStatus(),
+  ]);
+  return NextResponse.json({ available, published, receipts, teamStatus }, { headers });
 }
 export async function POST(req: NextRequest) {
   const actor = await getAuthUser(req);

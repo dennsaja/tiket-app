@@ -3,7 +3,6 @@ import { apiFetch } from "@/lib/network/client";
 
 import { useEffect, useState, useRef } from "react";
 import {
-  Smartphone,
   Send,
   Save,
   RotateCcw,
@@ -12,12 +11,9 @@ import {
   GitBranch,
   GitCommit,
   ArrowUpCircle,
-  CheckCircle2,
-  AlertCircle,
   Terminal,
   X,
   Copy,
-  ExternalLink,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { ApkPublisher } from "./apk-publisher";
@@ -51,13 +47,11 @@ interface GitUpdateInfo {
 
 export function MobileConsole({
   apkVersion,
-  apkSupportsConsole,
 }: {
   apkVersion: string;
-  apkSupportsConsole: boolean;
+  apkSupportsConsole?: boolean;
 }) {
   const [state, setState] = useState<MobileConsoleState | null>(null);
-  const [receipts, setReceipts] = useState<NonNullable<MobileConsoleState["receipts"]>>([]);
   const [draft, setDraft] = useState<MobileConfig>({ ...defaultMobileConfig });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,7 +76,6 @@ export function MobileConsole({
   function receive(data: MobileConsoleState) {
     setState(data);
     setDraft({ ...data.draft });
-    if (data.receipts) setReceipts(data.receipts);
     setError("");
   }
 
@@ -198,21 +191,6 @@ export function MobileConsole({
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void apiFetch("/api/admin/mobile-console", { cache: "no-store" })
-        .then(async (res) => {
-          if (res.ok) {
-            const data: MobileConsoleState = await res.json();
-            setReceipts(data.receipts ?? []);
-          }
-        })
-        .catch(() => {});
-    }, 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     if (gitCountdown === null) return;
     if (gitCountdown <= 0) {
       fetch("/api/health", { cache: "no-store" })
@@ -259,6 +237,45 @@ export function MobileConsole({
     }
   }
 
+  async function saveAndPublish() {
+    if (!state) return;
+    if (!note.trim()) {
+      toast.error("Isi catatan perubahan terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    try {
+      let currentRevision = state.revision;
+      if (dirty) {
+        const saveRes = await apiFetch("/api/admin/mobile-console", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save", revision: currentRevision, config: draft }),
+        });
+        const savedData = await saveRes.json();
+        if (!saveRes.ok) throw new Error(savedData.error || "Draft gagal disimpan.");
+        receive(savedData);
+        currentRevision = savedData.revision;
+      }
+      const pubRes = await apiFetch("/api/admin/mobile-console", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publish", revision: currentRevision, note: note.trim() }),
+      });
+      const pubData = await pubRes.json();
+      if (!pubRes.ok) throw new Error(pubData.error || "Publikasi gagal.");
+      receive(pubData);
+      setNote("");
+      toast.success("Pengaturan tampilan & GPS berhasil diterbitkan ke semua HP yang terhubung.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Perubahan gagal diterbitkan.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function update<K extends keyof MobileConfig>(key: K, value: MobileConfig[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
@@ -268,13 +285,13 @@ export function MobileConsole({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs tracking-[.2em] text-blue-400">HELPDESK / ANDROID CONSOLE</p>
-          <h1 className="text-3xl font-semibold tracking-tight">Console &amp; Pembaruan Aplikasi</h1>
+          <p className="mb-2 text-xs tracking-[.2em] text-blue-400">HELPDESK / PUSAT UPDATE ANDROID</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Alur Update &amp; Console Android</h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Perbarui server dari GitHub, publikasikan APK terbaru, dan pantau laporan penerimaan dari aplikasi.
+            Ikuti 2 langkah utama: (1) Update kode server dari GitHub bila ada rilis baru, lalu (2) Push update APK OTA dan pantau akun mana yang sudah atau belum update.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2.5">
           <Button
             variant="outline"
             disabled={checkingGit || updatingGit}
@@ -282,15 +299,8 @@ export function MobileConsole({
             className="border-white/10 bg-white/5 hover:bg-white/10 text-white"
           >
             <GitBranch className="h-4 w-4" />
-            {checkingGit ? "Memeriksa Git..." : "Periksa Pembaruan Git"}
+            {checkingGit ? "Memeriksa Git..." : "Cek Update GitHub"}
           </Button>
-          <a
-            href="/download"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
-          >
-            <Smartphone className="h-4 w-4" />
-            Unduh APK {apkVersion}
-          </a>
           <Button
             variant="secondary"
             disabled={busy}
@@ -302,113 +312,65 @@ export function MobileConsole({
             }}
           >
             <RefreshCw className="h-4 w-4" />
-            Muat ulang
+            Muat Ulang
           </Button>
         </div>
       </div>
 
-      {/* Grid Status Cards (4 Cards) */}
-      <ApkPublisher />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Git & Code Update Status */}
-        <div className="rounded-[28px] border border-blue-500/30 bg-blue-500/10 p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <GitCommit className="h-6 w-6 text-blue-400" />
+      {/* LANGKAH 1: Update Kode Server (Ringkas & Jelas) */}
+      <section className="rounded-[28px] border border-white/10 bg-[#17171c] p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2">
+              <span className="rounded-full bg-white/10 border border-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200">
+                LANGKAH 1 · UPDATE KODE SERVER (GITHUB)
+              </span>
               {gitInfo?.hasUpdate ? (
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300 animate-pulse border border-emerald-500/30">
-                  Update Tersedia
+                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-500/30">
+                  Update Server Tersedia (#{gitInfo.latestCommit?.slice(0, 7)})
                 </span>
               ) : (
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-zinc-300">
-                  {checkingGit ? "Memeriksa…" : gitInfo?.hasUpdate === false ? "Kode Terkini" : "Belum terverifikasi"}
+                <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] text-zinc-400 border border-white/10">
+                  {checkingGit ? "Memeriksa…" : gitInfo?.hasUpdate === false ? "Server Terkini" : "Status Git"}
                 </span>
               )}
             </div>
-            <p className="text-sm text-zinc-300">Pembaruan Kode Git</p>
-            <p className="mt-1 font-mono text-xl font-bold text-white">
-              #{gitInfo?.currentCommit || "..."}
-            </p>
-            <p className="mt-1 text-xs text-zinc-400 truncate">
+            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+              <GitCommit className="h-5 w-5 text-blue-400" />
+              Commit Aktif: <span className="font-mono">#{gitInfo?.currentCommit || "..."}</span>
+            </h2>
+            <p className="text-xs text-zinc-400">
               {gitInfo?.hasUpdate
-                ? `Tersedia: #${gitInfo.latestCommit?.slice(0, 7)} · ${gitInfo.commitMessage || "Perbaikan baru"}`
-                : gitInfo?.hasUpdate === false ? `Branch: ${gitInfo.currentBranch} · Repositori sinkron` : gitInfo?.note || "Menunggu hasil pemeriksaan versi."}
+                ? `Tersedia pembaruan #${gitInfo.latestCommit?.slice(0, 7)}: ${gitInfo.commitMessage || "Perbaikan baru"}. Menarik update server juga otomatis memperbarui berkas APK terbaru.`
+                : gitInfo?.hasUpdate === false
+                  ? `Branch ${gitInfo.currentBranch} sinkron dengan GitHub. Berkas APK resmi v${apkVersion} siap dipush di Langkah 2.`
+                  : gitInfo?.note || "Menunggu hasil pemeriksaan versi repositori."}
             </p>
           </div>
-          <div className="mt-4 pt-3 border-t border-white/10">
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Button
-              size="sm"
               disabled={updatingGit}
               onClick={() => void startGitUpdate()}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs gap-1.5"
+              className={
+                gitInfo?.hasUpdate
+                  ? "bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                  : "bg-white/10 hover:bg-white/15 text-white border border-white/10"
+              }
+              leftIcon={<ArrowUpCircle className="h-4 w-4" />}
             >
-              <ArrowUpCircle className="h-3.5 w-3.5" />
-              {updatingGit ? "Sedang Update..." : gitInfo?.hasUpdate ? "Tarik & Terapkan Update" : "Tarik Ulang / Update Kode"}
+              {updatingGit
+                ? "Memperbarui Server..."
+                : gitInfo?.hasUpdate
+                  ? `Tarik & Terapkan Update (#${gitInfo.latestCommit?.slice(0, 7)})`
+                  : "Tarik Ulang Kode Server"}
             </Button>
           </div>
         </div>
+      </section>
 
-        {/* Card 2: Remote Config Version */}
-        <div className="rounded-[28px] bg-white p-6 text-zinc-950 flex flex-col justify-between">
-          <div>
-            <Radio className="mb-4 h-6 w-6 text-blue-600" />
-            <p className="text-sm font-medium text-zinc-600">Konfigurasi Remote</p>
-            <p className="mt-1 text-3xl font-bold">
-              {state ? (state.published ? `v${state.published.version}` : "Default") : "—"}
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-zinc-500">
-            Tersimpan di server &amp; disinkronkan ke perangkat.
-          </p>
-        </div>
-
-        {/* Card 3: APK Release Version */}
-        <div className={panel + " flex flex-col justify-between"}>
-          <div>
-            <Smartphone className="mb-4 h-6 w-6 text-blue-400" />
-            <p className="text-sm text-zinc-400">Versi APK Resmi</p>
-            <p className="mt-1 text-2xl font-bold">v{apkVersion}</p>
-          </div>
-          <p className="mt-2 text-xs text-zinc-400">
-            {apkSupportsConsole
-              ? "Mendukung popup update & remote config console."
-              : "Versi lama memerlukan instalasi APK baru."}
-          </p>
-        </div>
-
-        {/* Card 4: Device Adoption */}
-        <div className={panel + " flex flex-col justify-between"}>
-          <div>
-            <CheckCircle2 className="mb-4 h-6 w-6 text-emerald-400" />
-            <p className="text-sm text-zinc-400">Penerapan Teknisi</p>
-            <p className="mt-1 text-2xl font-bold">
-              {state?.published
-                ? receipts.filter((item) => item.version === state.published!.version).length
-                : receipts.length}{" "}
-              akun
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-zinc-400">
-            Diterapkan otomatis saat aplikasi teknisi terhubung.
-          </p>
-        </div>
-      </div>
-
-      {/* Banner Notice */}
-      <div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 px-5 py-4 text-sm leading-relaxed text-blue-100 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <strong>Fitur Pembaruan Kode &amp; Remote Console Aktif:</strong> Anda dapat menarik pembaruan kode Git, migrasi, dan perbaikan server langsung via tombol <em>&quot;Tarik &amp; Terapkan Update&quot;</em> di atas. Pengaturan tampilan, interval GPS 5 menit, dan pengumuman dapat disesuaikan langsung di bawah tanpa compile ulang.
-        </div>
-        {gitInfo?.hasUpdate && (
-          <Button
-            size="sm"
-            onClick={() => void startGitUpdate()}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shrink-0"
-          >
-            Terapkan Pembaruan #{gitInfo.latestCommit?.slice(0, 7)}
-          </Button>
-        )}
-      </div>
+      {/* LANGKAH 2: Push APK OTA + Status Per Akun */}
+      <ApkPublisher />
 
       {error && (
         <p role="alert" className="rounded-2xl bg-red-500/10 p-4 text-sm text-red-300">
@@ -418,284 +380,212 @@ export function MobileConsole({
 
       {!state && !error && <p role="status" className="text-zinc-400">Memuat console…</p>}
 
-      {/* Two Column Console Configuration Designer */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <form
-          className={panel + " space-y-5"}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (state) void submit({ action: "save", revision: state.revision, config: draft });
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Rancang Pembaruan Remote</h2>
-            <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-zinc-400">
-              {dirty ? "Belum disimpan" : "Draft"}
+      {/* LANGKAH 3 (OPSIONAL): Konfigurasi Remote Tampilan & GPS Tanpa Update APK */}
+      <section className="space-y-4 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="rounded-full bg-white/10 border border-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
+              LANGKAH 3 (OPSIONAL) · KONFIGURASI REMOTE TANPA APK BARU
             </span>
-          </div>
-
-          <fieldset disabled={busy || !state} className="space-y-5 disabled:opacity-60">
-            <label className="block text-sm">
-              Teks beranda
-              <input
-                required
-                maxLength={140}
-                className={input}
-                value={draft.homeSubtitle}
-                onChange={(e) => update("homeSubtitle", e.target.value)}
-              />
-            </label>
-
-            <label className="block text-sm">
-              Judul pengumuman
-              <input
-                maxLength={80}
-                className={input}
-                value={draft.announcementTitle}
-                placeholder="Informasi untuk tim"
-                onChange={(e) => update("announcementTitle", e.target.value)}
-              />
-            </label>
-
-            <label className="block text-sm">
-              Isi pengumuman
-              <textarea
-                maxLength={600}
-                rows={4}
-                className={input}
-                value={draft.announcementBody}
-                placeholder="Kosongkan untuk menyembunyikan pengumuman."
-                onChange={(e) => update("announcementBody", e.target.value)}
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-3 rounded-2xl bg-white/5 p-4 text-sm">
-              Tampilkan grafik aktivitas
-              <input
-                type="checkbox"
-                className="h-5 w-5 accent-blue-500"
-                checked={draft.showActivityChart}
-                onChange={(e) => update("showActivityChart", e.target.checked)}
-              />
-            </label>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="text-sm">
-                Jumlah tiket di beranda
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  max={8}
-                  className={input}
-                  value={draft.recentTicketLimit}
-                  onChange={(e) => update("recentTicketLimit", Number(e.target.value))}
-                />
-              </label>
-
-              <label className="text-sm">
-                Penyegaran data (detik)
-                <input
-                  required
-                  type="number"
-                  min={15}
-                  max={120}
-                  className={input}
-                  value={draft.refreshIntervalSeconds}
-                  onChange={(e) => update("refreshIntervalSeconds", Number(e.target.value))}
-                />
-              </label>
-
-              <label className="text-sm">
-                Interval GPS (menit)
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  max={60}
-                  className={input}
-                  value={draft.gpsIntervalMinutes ?? 5}
-                  onChange={(e) => update("gpsIntervalMinutes", Number(e.target.value))}
-                />
-              </label>
-            </div>
-
-            <p className="text-xs text-zinc-400">
-              Interval GPS 5 menit merupakan mode optimal yang menghemat baterai teknisi dan menjaga performa HP tetap dingin.
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button type="submit" disabled={!dirty || busy}>
-                <Save className="h-4 w-4" />
-                Simpan draft
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setDraft({ ...defaultMobileConfig })}
-              >
-                Gunakan pengaturan bawaan
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-
-        <div className="space-y-6">
-          <div className={panel}>
-            <p className="mb-4 text-xs tracking-widest text-zinc-500">PRATINJAU KONTEN BERANDA</p>
-            <h2 className="text-2xl font-semibold">Halo, Tim.</h2>
-            <p className="mt-2 break-words text-sm text-zinc-400">{draft.homeSubtitle}</p>
-            {draft.announcementBody.trim() && (
-              <div className="mt-5 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4">
-                <p className="break-words font-medium text-blue-200">
-                  {draft.announcementTitle.trim() || "Informasi tim"}
-                </p>
-                <p className="mt-2 whitespace-pre-wrap break-words text-sm text-zinc-300">
-                  {draft.announcementBody}
-                </p>
-              </div>
-            )}
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-white p-4 text-zinc-900">
-                <p className="text-xs text-zinc-600 font-medium">Tiket Terbaru</p>
-                <p className="mt-1 text-xl font-bold">Maks. {draft.recentTicketLimit}</p>
-              </div>
-              <div className="rounded-2xl bg-white p-4 text-zinc-900">
-                <p className="text-xs text-zinc-600 font-medium">Interval GPS</p>
-                <p className="mt-1 text-xl font-bold">{draft.gpsIntervalMinutes ?? 5} Menit</p>
-              </div>
-            </div>
-            {draft.showActivityChart && (
-              <div className="mt-4 rounded-2xl border border-white/10 p-3 text-xs text-zinc-400">
-                Grafik aktivitas mingguan aktif
-              </div>
-            )}
-            <p className="mt-4 text-xs text-zinc-500">
-              Pratinjau isi draft. Data tiket asli tampil di aplikasi teknisi.
-            </p>
-          </div>
-
-          <div className={panel}>
-            <h2 className="text-lg font-semibold">Terbitkan untuk tim</h2>
-            <p className="mt-2 text-sm text-zinc-400">
-              Simpan draft terlebih dahulu. Publikasi akan langsung memicu notifikasi popup update ke semua teknisi yang sedang online.
-            </p>
-            <label className="mt-4 block text-sm">
-              Catatan perubahan
-              <input
-                maxLength={240}
-                className={input}
-                disabled={busy || !state}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Contoh: Pembaruan interval GPS 5 menit & perbaikan"
-              />
-            </label>
-            <Button
-              className="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold"
-              disabled={busy || !state || dirty || !note.trim()}
-              onClick={() => state && void submit({ action: "publish", revision: state.revision, note })}
-            >
-              <Send className="h-4 w-4" />
-              Terbitkan ke Semua Aplikasi
-            </Button>
-            <p className="mt-3 text-xs text-zinc-400">
-              Bisa menerbitkan ulang konfigurasi yang sama untuk mengirim sinyal update versi baru ke APK.
+            <h2 className="mt-2 text-lg font-semibold text-white flex items-center gap-2">
+              <Radio className="h-5 w-5 text-blue-400" />
+              Pengaturan Tampilan Beranda, Pengumuman &amp; Interval GPS
+              <span className="rounded-full bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 text-xs font-mono text-blue-300">
+                {state ? (state.published ? `Aktif v${state.published.version}` : "Default") : "—"}
+              </span>
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Bagian ini hanya untuk mengubah teks beranda, pengumuman tim, dan interval GPS 5 menit — tidak dibutuhkan saat mendorong APK baru.
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Receipts Section */}
-      <section className={panel}>
-        <h2 className="text-xl font-semibold">Penerimaan aplikasi teknisi</h2>
-        <p className="mt-2 text-sm text-zinc-400">
-          Konfirmasi terakhir per akun teknisi, diperbarui setiap 15 detik. Maksimal 250 akun terakhir.
-        </p>
-        {!receipts.length && (
-          <p className="py-6 text-sm text-amber-200">
-            Belum ada konfirmasi aplikasi. Pasang APK {apkVersion}, login, lalu buka beranda aplikasi.
-          </p>
-        )}
-        <div className="mt-4 divide-y divide-white/10">
-          {receipts.map((item) => (
-            <div key={item.userId} className="flex flex-wrap justify-between gap-3 py-4 text-sm">
-              <div>
-                <p className="font-medium text-white">{item.name}</p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  APK v{item.appVersion} (Build {item.appVersionCode}) ·{" "}
-                  {new Date(item.appliedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}{" "}
-                  WIB
-                </p>
-              </div>
-              <span
-                className={
-                  item.version === state?.published?.version || (item.version === 0 && !state?.published)
-                    ? "text-emerald-400 font-medium"
-                    : "text-amber-300 font-medium"
-                }
-              >
-                {item.version === state?.published?.version || (item.version === 0 && !state?.published)
-                  ? "Diterapkan"
-                  : "Menunggu update"} · v{item.version}
+        <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <form
+            className={panel + " space-y-5"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (state) void submit({ action: "save", revision: state.revision, config: draft });
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold">Edit Konten Remote &amp; GPS</h3>
+              <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-zinc-400">
+                {dirty ? "Ada perubahan belum disimpan" : "Tersinkron"}
               </span>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* History Section */}
-      <section className={panel}>
-        <h2 className="text-xl font-semibold">Riwayat publikasi</h2>
-        <p className="mt-2 text-sm text-zinc-400">
-          20 publikasi terakhir. Pemulihan menerbitkan konfigurasi lama sebagai versi baru.
-        </p>
-        {!state?.history.length && (
-          <p className="py-8 text-sm text-zinc-500">Belum ada pembaruan yang diterbitkan.</p>
-        )}
-        <div className="mt-5 divide-y divide-white/10">
-          {state?.history.map((release) => (
-            <div
-              key={release.version}
-              className="flex flex-wrap items-center justify-between gap-4 py-5"
-            >
-              <div className="min-w-0">
-                <p className="break-words font-medium">
-                  <span className="mr-3 text-blue-400">v{release.version}</span>
-                  {release.note}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {release.publishedBy} ·{" "}
-                  {new Date(release.publishedAt).toLocaleString("id-ID", {
-                    timeZone: "Asia/Jakarta",
-                  })}{" "}
-                  WIB{release.version === state.published?.version ? " · Aktif" : ""}
-                </p>
+            <fieldset disabled={busy || !state} className="space-y-5 disabled:opacity-60">
+              <label className="block text-sm">
+                Teks beranda
+                <input
+                  required
+                  maxLength={140}
+                  className={input}
+                  value={draft.homeSubtitle}
+                  onChange={(e) => update("homeSubtitle", e.target.value)}
+                />
+              </label>
+
+              <label className="block text-sm">
+                Judul pengumuman
+                <input
+                  maxLength={80}
+                  className={input}
+                  value={draft.announcementTitle}
+                  placeholder="Informasi untuk tim"
+                  onChange={(e) => update("announcementTitle", e.target.value)}
+                />
+              </label>
+
+              <label className="block text-sm">
+                Isi pengumuman
+                <textarea
+                  maxLength={600}
+                  rows={3}
+                  className={input}
+                  value={draft.announcementBody}
+                  placeholder="Kosongkan untuk menyembunyikan pengumuman."
+                  onChange={(e) => update("announcementBody", e.target.value)}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 rounded-2xl bg-white/5 p-4 text-sm">
+                Tampilkan grafik aktivitas
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-blue-500"
+                  checked={draft.showActivityChart}
+                  onChange={(e) => update("showActivityChart", e.target.checked)}
+                />
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="text-sm">
+                  Tiket di beranda
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={8}
+                    className={input}
+                    value={draft.recentTicketLimit}
+                    onChange={(e) => update("recentTicketLimit", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="text-sm">
+                  Refresh data (detik)
+                  <input
+                    required
+                    type="number"
+                    min={15}
+                    max={120}
+                    className={input}
+                    value={draft.refreshIntervalSeconds}
+                    onChange={(e) => update("refreshIntervalSeconds", Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="text-sm">
+                  Interval GPS (menit)
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={60}
+                    className={input}
+                    value={draft.gpsIntervalMinutes ?? 5}
+                    onChange={(e) => update("gpsIntervalMinutes", Number(e.target.value))}
+                  />
+                </label>
               </div>
-              {release.version !== state.published?.version && (
-                <Button
-                  variant="secondary"
-                  disabled={busy || dirty}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Terbitkan kembali konfigurasi v${release.version}? Draft tersimpan juga akan diganti dengan konfigurasi ini.`
-                      )
-                    ) {
-                      void submit({
-                        action: "rollback",
-                        revision: state.revision,
-                        version: release.version,
-                      });
-                    }
-                  }}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Pulihkan
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button type="submit" disabled={!dirty || busy} variant="secondary">
+                  <Save className="h-4 w-4" />
+                  Simpan Draft
                 </Button>
-              )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-zinc-300"
+                  onClick={() => setDraft({ ...defaultMobileConfig })}
+                >
+                  Reset Bawaan
+                </Button>
+              </div>
+            </fieldset>
+          </form>
+
+          <div className="space-y-6">
+            <div className={panel}>
+              <h3 className="text-base font-semibold">Publikasikan Konfigurasi</h3>
+              <p className="mt-1.5 text-xs text-zinc-400">
+                Isi catatan singkat di bawah lalu klik Terbitkan. Draft yang belum disimpan akan otomatis disimpan sekaligus.
+              </p>
+              <label className="mt-4 block text-sm">
+                Catatan perubahan
+                <input
+                  maxLength={240}
+                  className={input}
+                  disabled={busy || !state}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Contoh: Tambah pengumuman shift / interval GPS 5 menit"
+                />
+              </label>
+              <Button
+                className="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold"
+                disabled={busy || !state || !note.trim()}
+                onClick={() => void saveAndPublish()}
+              >
+                <Send className="h-4 w-4" />
+                {dirty ? "Simpan & Terbitkan ke Tim" : "Terbitkan Pengaturan ke Tim"}
+              </Button>
             </div>
-          ))}
+
+            {!!state?.history.length && (
+              <div className={panel}>
+                <h3 className="text-base font-semibold">Riwayat Konfigurasi Remote</h3>
+                <div className="mt-3 divide-y divide-white/10 max-h-72 overflow-y-auto">
+                  {state.history.slice(0, 6).map((release) => (
+                    <div key={release.version} className="flex items-center justify-between gap-3 py-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-medium text-white truncate">
+                          <span className="mr-2 font-mono text-blue-400">v{release.version}</span>
+                          {release.note}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">
+                          {release.publishedBy} · {new Date(release.publishedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB
+                          {release.version === state.published?.version ? " · Aktif" : ""}
+                        </p>
+                      </div>
+                      {release.version !== state.published?.version && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy || dirty}
+                          onClick={() => {
+                            if (window.confirm(`Pulihkan konfigurasi v${release.version}?`)) {
+                              void submit({
+                                action: "rollback",
+                                revision: state.revision,
+                                version: release.version,
+                              });
+                            }
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Pulihkan
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

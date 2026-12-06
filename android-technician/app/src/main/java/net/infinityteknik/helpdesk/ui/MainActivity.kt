@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -67,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var notificationCount: TextView
     private lateinit var heading: TextView
     private lateinit var ticketBadge: TextView
+    private lateinit var apkBadge: TextView
     private lateinit var navigation: LinearLayout
     private lateinit var ticketsAdapter: TicketAdapter
     private lateinit var ticketList: RecyclerView
@@ -129,13 +131,20 @@ class MainActivity : AppCompatActivity() {
     private var offeredConfigurationVersion = -1L
     private var deferredConfigurationVersion = -1L
     private var acknowledgedConfigurationVersion = -1L
+    private var acknowledgedAppVersionCode = -1L
     private var acknowledgementBusy = false
+    private var pendingApkRelease: org.json.JSONObject? = null
+    private var deferredApkRevisionInSession: String? = null
     private lateinit var homeSubtitle: TextView
     private lateinit var announcement: LinearLayout
     private lateinit var announcementTitle: TextView
     private lateinit var announcementBody: TextView
     private lateinit var activityPanel: LinearLayout
     private lateinit var configurationStatus: TextView
+    private lateinit var apkUpdateCard: LinearLayout
+    private lateinit var apkUpdateStatusTitle: TextView
+    private lateinit var apkUpdateStatusDesc: TextView
+    private lateinit var apkInstallNowButton: MaterialButton
     private val preferences by lazy { getSharedPreferences("helpdesk_permission_choices", MODE_PRIVATE) }
 
     private val detailLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -509,13 +518,31 @@ class MainActivity : AppCompatActivity() {
         button(tracking, "Pengaturan notifikasi") { NotificationHelper.openNotificationSettings(this) }; gap(tracking, 10)
         button(tracking, "Pengaturan baterai aplikasi") { safeOpen(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
         root.addView(tracking); gap(root)
-        button(root, "Sinkronkan data sekarang") { refreshTickets(true) }; gap(root, 10)
+        button(root, "Sinkronkan data sekarang") { refreshTickets(true) }; gap(root, 12)
+        apkUpdateCard = panel(18)
+        apkUpdateStatusTitle = label("Pembaruan Aplikasi Android", 16f, bold = true)
+        apkUpdateStatusDesc = label("", 12f, HelpdeskTheme.muted)
+        apkUpdateCard.addView(apkUpdateStatusTitle); gap(apkUpdateCard, 6)
+        apkUpdateCard.addView(apkUpdateStatusDesc); gap(apkUpdateCard, 12)
+        apkInstallNowButton = HelpdeskTheme.button(this, "Update Aplikasi Sekarang", true) {
+            pendingApkRelease?.let { startApkInstallFlow(it) }
+        }.apply { visibility = View.GONE }
+        apkUpdateCard.addView(apkInstallNowButton, LinearLayout.LayoutParams(-1, dp(48)))
+        apkUpdateCard.addView(
+            HelpdeskTheme.button(this, "Periksa Pembaruan Aplikasi & Tampilan", false) {
+                deferredApkRevisionInSession = null
+                refreshMobileConfiguration(manual = true, force = true)
+            },
+            LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
+        )
+        root.addView(apkUpdateCard); gap(root, 12)
         val updatesPanel = panel(18)
-        updatesPanel.addView(label("Pembaruan tampilan", 16f, bold = true)); gap(updatesPanel, 8)
+        updatesPanel.addView(label("Konfigurasi tampilan", 16f, bold = true)); gap(updatesPanel, 8)
         configurationStatus = label("", 12f, HelpdeskTheme.muted)
         updatesPanel.addView(configurationStatus); gap(updatesPanel, 12)
-        button(updatesPanel, "Periksa pembaruan tampilan") { refreshMobileConfiguration(true) }
+        button(updatesPanel, "Sinkronkan tampilan remote") { refreshMobileConfiguration(true) }
         root.addView(updatesPanel); gap(root, 16)
+        renderApkUpdatePanel()
         button(root, "Buka helpdesk di browser") { safeOpen(Intent(Intent.ACTION_VIEW, Uri.parse(session.webUrl))) }; gap(root, 24)
         button(root, "Keluar dari akun") { confirmLogout() }; gap(root, 24)
         root.addView(label("Draf dan antrean offline disimpan per akun. GPS hanya aktif saat ada pekerjaan yang belum selesai.", 11f, HelpdeskTheme.muted))
@@ -523,7 +550,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildNavigation() {
-        val labels = listOf("Beranda", "Tiket", "Redaman", "Chat", "Peta", "Akun")
+        val labels = listOf("Beranda", "Tiket", "Redaman", "Chat", "Peta", "Pengaturan")
         val icons = listOf(R.drawable.ic_ln_home, R.drawable.ic_ln_tasks, R.drawable.ic_ln_activity, R.drawable.ic_ln_chat_round, R.drawable.ic_ln_map, R.drawable.ic_ln_user)
         labels.forEachIndexed { index, name ->
             val item = column().apply {
@@ -531,7 +558,7 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { selectTab(index) }
             }
             val icon = ImageView(this).apply { setImageResource(icons[index]); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-            val text = label(name, 9.5f).apply { maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
+            val text = label(name, 8.5f).apply { maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
             navIcons.add(icon); navLabels.add(text)
             val iconRow = FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(24)).apply { gravity = Gravity.CENTER }
@@ -546,6 +573,19 @@ class MainActivity : AppCompatActivity() {
                     visibility = View.GONE
                 }
                 iconRow.addView(ticketBadge, FrameLayout.LayoutParams(-2, dp(15), Gravity.TOP or Gravity.END).apply {
+                    topMargin = 0
+                    rightMargin = 0
+                })
+            }
+            if (index == TAB_ACCOUNT) {
+                apkBadge = label("!", 9f, Color.WHITE, bold = true).apply {
+                    gravity = Gravity.CENTER
+                    minWidth = dp(15)
+                    setPadding(dp(4), dp(1), dp(4), dp(1))
+                    background = HelpdeskTheme.shape(this@MainActivity, Color.rgb(220, 38, 38), 10, Color.TRANSPARENT)
+                    visibility = View.GONE
+                }
+                iconRow.addView(apkBadge, FrameLayout.LayoutParams(-2, dp(15), Gravity.TOP or Gravity.END).apply {
                     topMargin = 0
                     rightMargin = 0
                 })
@@ -567,7 +607,7 @@ class MainActivity : AppCompatActivity() {
             navIcons[i].setColorFilter(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
             navLabels[i].setTextColor(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
         }
-        heading.text = listOf("HelpDesk", "Daftar tiket", "Cek redaman", "Chat tim", "Peta lapangan", "Profil")[activeTab]
+        heading.text = listOf("HelpDesk", "Daftar tiket", "Cek redaman", "Chat tim", "Peta lapangan", "Pengaturan & Akun")[activeTab]
         swipe.isEnabled = activeTab != TAB_MAP
         if (::activeTaskCard.isInitialized) activeTaskCard.setHostActive(dashboardResumed && activeTab == 0)
         if (activeTab == TAB_TICKETS) renderTickets()
@@ -884,9 +924,12 @@ class MainActivity : AppCompatActivity() {
             val result = ApiClient.getMobileConfiguration(session.serverUrl, token)
             if (!isActive || session.token != token || session.userId != account) return@launch
             val raw = result.getOrNull()
+            if (raw != null) {
+                acknowledgeMobileConfiguration()
+                if (showApkUpdate(raw, manual)) return@launch
+            }
             val incoming = raw?.let { runCatching { MobileConfiguration.parse(it, configurationAppVersion) }.getOrNull() }
             if (incoming != null) {
-                if (showApkUpdate(raw, manual)) return@launch
                 if (incoming.version != mobileConfiguration.version && incoming.version > 0) {
                     configurationStatus.text = "Pembaruan v${incoming.version} tersedia · menunggu diterapkan."
                     if ((manual || deferredConfigurationVersion != incoming.version) && (configurationDialog?.isShowing != true || offeredConfigurationVersion != incoming.version)) {
@@ -930,39 +973,93 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun acknowledgeMobileConfiguration() {
-        if (acknowledgementBusy || acknowledgedConfigurationVersion == mobileConfiguration.version) return
+        if (acknowledgementBusy) return
+        if (acknowledgedConfigurationVersion == mobileConfiguration.version && acknowledgedAppVersionCode == configurationAppVersion) return
         val token = session.token ?: return
         val account = session.userId
         val version = mobileConfiguration.version
+        val currentAppCode = configurationAppVersion
         acknowledgementBusy = true
         lifecycleScope.launch {
             try {
-                val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "3.3.1"
-                val result = ApiClient.acknowledgeConfiguration(session.serverUrl, token, version, configurationAppVersion, appVersion)
-                if (result.isSuccess && session.token == token && session.userId == account) acknowledgedConfigurationVersion = version
+                val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "3.10.0"
+                val result = ApiClient.acknowledgeConfiguration(session.serverUrl, token, version, currentAppCode, appVersion)
+                if (result.isSuccess && session.token == token && session.userId == account) {
+                    acknowledgedConfigurationVersion = version
+                    acknowledgedAppVersionCode = currentAppCode
+                }
             } finally { acknowledgementBusy = false }
         }
     }
 
+    private fun startApkInstallFlow(apk: org.json.JSONObject) {
+        startActivity(Intent(this, AppUpdateActivity::class.java).putExtra("release", apk.toString()))
+    }
+
+    private fun renderApkUpdatePanel() {
+        if (!::apkUpdateCard.isInitialized) return
+        val installedName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "3.10.0"
+        val release = pendingApkRelease
+        val pendingCode = release?.optLong("versionCode") ?: 0L
+        if (release != null && pendingCode > configurationAppVersion) {
+            apkUpdateCard.background = HelpdeskTheme.shape(this, Color.rgb(23, 30, 56), 22, HelpdeskTheme.webBlue)
+            val nextVer = release.optString("versionName").take(24)
+            apkUpdateStatusTitle.text = "Update Aplikasi Tersedia (v$nextVer)"
+            apkUpdateStatusTitle.setTextColor(Color.rgb(172, 189, 255))
+            val notes = release.optString("releaseNotes").take(240).ifBlank { "Pembaruan fitur & perbaikan terbaru siap dipasang tanpa menghapus data." }
+            apkUpdateStatusDesc.text = "Terpasang: v$installedName (Build $configurationAppVersion)\n$notes"
+            apkInstallNowButton.visibility = View.VISIBLE
+            apkInstallNowButton.text = "Update ke v$nextVer Sekarang"
+            if (::apkBadge.isInitialized) apkBadge.visibility = View.VISIBLE
+        } else {
+            apkUpdateCard.background = HelpdeskTheme.shape(this)
+            apkUpdateStatusTitle.text = "Pembaruan Aplikasi Android"
+            apkUpdateStatusTitle.setTextColor(HelpdeskTheme.text)
+            apkUpdateStatusDesc.text = "Terpasang: v$installedName (Build $configurationAppVersion) · Aplikasi sudah menggunakan versi terbaru."
+            apkInstallNowButton.visibility = View.GONE
+            if (::apkBadge.isInitialized) apkBadge.visibility = View.GONE
+        }
+    }
+
     private fun showApkUpdate(raw: String, manual: Boolean): Boolean {
-        val apk = runCatching { org.json.JSONObject(raw).optJSONObject("apk") }.getOrNull() ?: return false
+        val apk = runCatching { org.json.JSONObject(raw).optJSONObject("apk") }.getOrNull()
+        if (apk == null) {
+            pendingApkRelease = null
+            renderApkUpdatePanel()
+            return false
+        }
         val code = apk.optLong("versionCode")
         if (code <= configurationAppVersion) {
+            pendingApkRelease = null
+            renderApkUpdatePanel()
             val revision = apk.optString("revision")
             if (revision.isNotBlank() && preferences.getString("installed_apk_revision", "") != revision) lifecycleScope.launch {
                 if (UpdateReporter.send(this@MainActivity, apk, "installed")) preferences.edit().putString("installed_apk_revision", revision).apply()
             }
             return false
         }
+        pendingApkRelease = apk
+        renderApkUpdatePanel()
         if (configurationDialog?.isShowing == true) return false
         val revision = apk.optString("revision", code.toString())
-        if (!manual && preferences.getString("apk_offer", "") == revision && System.currentTimeMillis() - preferences.getLong("apk_offer_time", 0) < 86400000) return false
-        preferences.edit().putString("apk_offer", revision).putLong("apk_offer_time", System.currentTimeMillis()).apply()
+        if (!manual && deferredApkRevisionInSession == revision) return false
         lifecycleScope.launch { UpdateReporter.send(this@MainActivity, apk, "offered") }
-        configurationDialog = AlertDialog.Builder(this).setTitle("Update aplikasi tersedia")
-            .setMessage("HelpDesk " + apk.optString("versionName").take(24) + "\n\n" + apk.optString("releaseNotes").take(1200))
-            .setPositiveButton("Update sekarang") { _, _ -> startActivity(Intent(this, AppUpdateActivity::class.java).putExtra("release", apk.toString())) }
-            .setNegativeButton("Nanti", null).create().also { it.show() }
+        val onDeferred: () -> Unit = {
+            deferredApkRevisionInSession = revision
+            lifecycleScope.launch { UpdateReporter.send(this@MainActivity, apk, "cancelled", "Update ditunda pengguna, diarahkan ke tab Pengaturan") }
+            if (activeTab != TAB_ACCOUNT) selectTab(TAB_ACCOUNT)
+            toast("Pembaruan ditunda. Anda dapat memperbarui dari tab Pengaturan.")
+        }
+        configurationDialog = AlertDialog.Builder(this)
+            .setTitle("Update HelpDesk v" + apk.optString("versionName").take(24) + " tersedia")
+            .setMessage(
+                "Tersedia pembaruan resmi untuk akun kamu (" + ProfileActivity.roleLabel(session.userRole) + "). Pemasangan dilakukan langsung tanpa uninstall atau install ulang manual.\n\n" +
+                    apk.optString("releaseNotes").take(1000)
+            )
+            .setPositiveButton("Update Sekarang") { _, _ -> startApkInstallFlow(apk) }
+            .setNegativeButton("Nanti (Ke Pengaturan)") { _, _ -> onDeferred() }
+            .setOnCancelListener { onDeferred() }
+            .create().also { it.show() }
         return true
     }
 

@@ -1,14 +1,14 @@
 {
-  "versionCode": 21,
-  "versionName": "3.9.0",
+  "versionCode": 22,
+  "versionName": "3.10.0",
   "minSupportedVersion": 1,
   "downloadUrl": "/downloads/helpdesk-teknisi.apk",
-  "updatedAt": "2026-12-05T05:40:19.243Z",
-  "sha256": "3736a60d981b19de9ed3b09a896670c1f4ab5a2e592bd148c528b256f74cce22",
-  "fileSizeBytes": 6209128,
-  "androidSourceSha256": "bd3c8039133d3a2fdaa345e3f5c8d730fd0cb42756ce43a12fccdecd10bb3404",
+  "updatedAt": "2026-12-06T14:41:36.331Z",
+  "sha256": "d5712d853dfd51ce40303845bdb92ea8269151e2a1ce92fa3f3784478fac056d",
+  "fileSizeBytes": 6216175,
+  "androidSourceSha256": "ec8748f707a91886d1636e4558437ca5eac5d8e6a710ac68a8a1d5cfa2cd57d9",
   "apiOrigin": "https://helpdesk.infinityteknik.net",
   "frontendOrigin": "https://helpdesk.infinityteknik.net",
   "cdnOrigin": "https://helpdesk.infinityteknik.net",
-  "releaseNotes": "v3.9.0: Dukungan penuh OLT SNMP (ZTE, Huawei, CTC EPON, VSOL, Hioso, C-Data, Custom OID) di tab Cek Redaman bersama GenieACS untuk membaca status ONU, redaman OLT/ONT, jarak kabel, dan diagnostik client."
+  "releaseNotes": "v3.10.0: Penyelarasan font & tampilan tab Cek Redaman dengan web, filter status ONT/ONU Online & Offline, popup update langsung untuk seluruh role (diarahkan ke tab Pengaturan jika ditunda), serta upgrade in-place tanpa install ulang."
 }

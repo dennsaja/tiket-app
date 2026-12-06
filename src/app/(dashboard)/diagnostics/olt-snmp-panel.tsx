@@ -75,6 +75,7 @@ export function OltSnmpPanel({
 }) {
   const [query, setQuery] = React.useState(initialQuery);
   const [selectedOltId, setSelectedOltId] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState<"all" | "online" | "offline">("all");
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [data, setData] = React.useState<OltLookupResponse | null>(null);
@@ -355,6 +356,55 @@ export function OltSnmpPanel({
             {data.matchedHint}
           </p>
         )}
+
+        {data && data.configured && (
+          <fieldset className="flex flex-wrap items-center gap-1.5 pt-1">
+            <legend className="sr-only">Filter status online offline ONU</legend>
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-1">
+              Filter Status ONU:
+            </span>
+            {(
+              [
+                { value: "all", label: `Semua (${data.onus.length})` },
+                {
+                  value: "online",
+                  label: `Online (${data.onus.filter((o) => o.status === "online").length})`,
+                },
+                {
+                  value: "offline",
+                  label: `Offline / LOS (${data.onus.filter((o) => o.status !== "online").length})`,
+                },
+              ] as const
+            ).map((opt) => {
+              const checked = statusFilter === opt.value;
+              return (
+                <label
+                  key={opt.value}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors",
+                    checked
+                      ? opt.value === "online"
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : opt.value === "offline"
+                          ? "border-red-600 bg-red-600 text-white"
+                          : "border-blue-600 bg-blue-600 text-white"
+                      : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="oltOnuStatusFilter"
+                    value={opt.value}
+                    checked={checked}
+                    onChange={() => setStatusFilter(opt.value)}
+                    className="sr-only"
+                  />
+                  {opt.label}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
       </search>
 
       {/* OLT System Status Cards */}
@@ -428,16 +478,25 @@ export function OltSnmpPanel({
           <p className="text-xs text-zinc-500">Melakukan SNMP walk ke OLT...</p>
         </div>
       ) : data && data.configured ? (
+        (() => {
+          const filteredOnus = data.onus.filter((onu) => {
+            if (statusFilter === "online") return onu.status === "online";
+            if (statusFilter === "offline") return onu.status !== "online";
+            return true;
+          });
+          return (
         <div className="rounded-xl border border-zinc-200 bg-white shadow-xs overflow-hidden dark:border-zinc-800 dark:bg-black">
           <div className="border-b border-zinc-200 px-4 py-3 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-950/50 flex items-center justify-between">
             <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              Daftar ONU / ONT Terbaca via SNMP ({data.onus.length})
+              Daftar ONU / ONT Terbaca via SNMP ({filteredOnus.length})
             </h2>
           </div>
 
-          {data.onus.length === 0 ? (
+          {filteredOnus.length === 0 ? (
             <div className="py-10 text-center text-xs text-zinc-500">
-              {query.trim()
+              {statusFilter !== "all" && data.onus.length > 0
+                ? `Tidak ada ONU berstatus ${statusFilter === "online" ? "Online" : "Offline / LOS"} pada hasil ini.`
+                : query.trim()
                 ? `Tidak ada ONU pada OLT yang cocok dengan "${query.trim()}".`
                 : "Belum ada tabel ONU yang terbaca. Periksa IP OLT, community SNMP read-only, atau profil vendor."}
             </div>
@@ -455,7 +514,7 @@ export function OltSnmpPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {data.onus.map((onu) => {
+                  {filteredOnus.map((onu) => {
                     const stBadge = onuStatusBadge(onu.status);
                     const idCode = onu.serialNumber || onu.macAddress;
                     return (
@@ -515,6 +574,8 @@ export function OltSnmpPanel({
             </div>
           )}
         </div>
+          );
+        })()
       ) : null}
 
       {/* Modal: Kelola OLT SNMP */}

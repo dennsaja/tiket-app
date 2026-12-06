@@ -10,6 +10,7 @@ import path from "path";
 import fs from "fs";
 import { isCommit, latestRelease } from "@/lib/updates/latest";
 import { updateProjectDirectory } from "@/lib/updates/project";
+import { pushApk } from "@/lib/mobile-console/apk";
 
 const execAsync = promisify(exec);
 
@@ -500,6 +501,14 @@ export async function POST(req: NextRequest) {
         }
 
         log("BUILD", "Kompilasi Next.js berhasil 100%!");
+        try {
+          if (typeof (db as { transaction?: unknown })?.transaction === "function") {
+            const apkRelease = await pushApk();
+            log("APK", `Rilis Android v${apkRelease.versionName} (Build ${apkRelease.versionCode}) otomatis dipublikasikan untuk OTA update tim.`);
+          }
+        } catch (apkErr: any) {
+          log("APK_WARN", `Sinkronisasi otomatis APK dilewati: ${apkErr?.message || "Gunakan Console Android untuk push manual."}`);
+        }
 
         send({ type: "status", message: "Pembaruan berhasil diterapkan!", progress: 100 });
 

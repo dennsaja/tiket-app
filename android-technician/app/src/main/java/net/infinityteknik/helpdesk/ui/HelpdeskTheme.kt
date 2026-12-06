@@ -19,6 +19,24 @@ object HelpdeskTheme {
     val green = Color.rgb(107, 223, 167)
     val amber = Color.rgb(255, 178, 118)
     val red = Color.rgb(255, 154, 165)
+
+    // Web diagnostics palette parity (Tailwind zinc/blue/emerald/amber/red dark theme)
+    val webCard = Color.rgb(9, 9, 12)
+    val webTile = Color.rgb(24, 24, 27)
+    val webBorder = Color.rgb(39, 39, 42)
+    val webBlue = Color.rgb(37, 99, 235)
+    val webBlueText = Color.rgb(96, 165, 250)
+    val webGreen = Color.rgb(52, 211, 153)
+    val webGreenBg = Color.rgb(12, 34, 27)
+    val webGreenBorder = Color.rgb(22, 101, 74)
+    val webAmber = Color.rgb(251, 191, 36)
+    val webAmberBg = Color.rgb(42, 30, 12)
+    val webAmberBorder = Color.rgb(120, 79, 18)
+    val webRed = Color.rgb(248, 113, 113)
+    val webRedBg = Color.rgb(44, 18, 22)
+    val webRedBorder = Color.rgb(127, 29, 29)
+    val webMuted = Color.rgb(161, 161, 170)
+
     fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
     fun shape(context: Context, fill: Int = surface, radius: Int = 24, stroke: Int = border) = GradientDrawable().apply {
         setColor(fill)
@@ -36,6 +54,28 @@ object HelpdeskTheme {
         typeface = Typeface.create(if (bold) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
         if (size >= 24f) letterSpacing = -.04f
         setLineSpacing(dp(context, 3).toFloat(), 1f)
+    }
+    fun mono(context: Context, value: String, size: Float = 13f, color: Int = text, bold: Boolean = false) = TextView(context).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        setLineSpacing(dp(context, 2).toFloat(), 1f)
+    }
+    fun pillBadge(
+        context: Context,
+        label: String,
+        textColor: Int,
+        fillColor: Int,
+        borderColor: Int,
+        monoFont: Boolean = false
+    ) = TextView(context).apply {
+        text = label
+        textSize = 10.5f
+        setTextColor(textColor)
+        typeface = Typeface.create(if (monoFont) Typeface.MONOSPACE else Typeface.DEFAULT, Typeface.BOLD)
+        setPadding(dp(context, 10), dp(context, 4), dp(context, 10), dp(context, 4))
+        background = shape(context, fillColor, 99, borderColor)
     }
     fun button(context: Context, label: String, primary: Boolean = false, onClick: () -> Unit) = MaterialButton(context).apply {
         text = label
