@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.10.0: Penyelarasan font & tampilan tab Cek Redaman dengan web, filter status ONT/ONU Online & Offline, popup update langsung untuk seluruh role (diarahkan ke tab Pengaturan jika ditunda), serta upgrade in-place tanpa install ulang.",
+    releaseNotes: "v3.10.1: Perbaikan pembacaan sertifikat APK pada updater Android agar tidak salah menolak pembaruan in-place, penyelarasan UI Cek Redaman, filter Online/Offline ONT, dan redirect ke tab Pengaturan jika update ditunda.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));

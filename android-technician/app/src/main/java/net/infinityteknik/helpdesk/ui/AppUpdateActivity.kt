@@ -81,7 +81,16 @@ class AppUpdateActivity : AppCompatActivity() {
         progress.isIndeterminate = false
         text.text = "Pembaruan gagal.\n\n$message\n\nVersi lama dan data akun tetap tersimpan."
         status("failed", message.take(300))
-        AlertDialog.Builder(this).setTitle("Pembaruan gagal").setMessage(message).setPositiveButton("Mengerti", null).show()
+        AlertDialog.Builder(this)
+            .setTitle("Pembaruan gagal")
+            .setMessage(message)
+            .setPositiveButton("Mengerti", null)
+            .setNeutralButton("Unduh via Browser") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(session.webUrl + "/download")))
+                }
+            }
+            .show()
     }
     private fun download() {
         if (job?.isActive == true || committed) return
@@ -151,15 +160,64 @@ class AppUpdateActivity : AppCompatActivity() {
     }
     @Suppress("DEPRECATION")
     private fun verify(apk: File) {
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val archive = packageManager.getPackageArchiveInfo(apk.path, flags) ?: error("APK tidak dapat dibaca Android.")
-        val current = packageManager.getPackageInfo(packageName, flags)
+        val archiveFlags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val archive = packageManager.getPackageArchiveInfo(apk.path, archiveFlags)
+            ?: error("APK tidak dapat dibaca Android.")
+        val current = packageManager.getPackageInfo(packageName, archiveFlags)
         val version = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
         val installed = if (Build.VERSION.SDK_INT >= 28) current.longVersionCode else current.versionCode.toLong()
-        check(archive.packageName == packageName && version == release.getLong("versionCode") && version > installed) { "APK tidak sesuai aplikasi ini atau versinya tidak lebih baru." }
-        fun certificates(info: android.content.pm.PackageInfo) = (if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures)?.map { it.toCharsString() }?.toSet()
-        check(!certificates(current).isNullOrEmpty() && certificates(current) == certificates(archive)) { "Sertifikat APK berbeda dari aplikasi terpasang. Hubungi pengelola; jangan hapus aplikasi jika ada laporan offline." }
+        check(archive.packageName == packageName && version == release.getLong("versionCode") && version > installed) {
+            "APK tidak sesuai aplikasi ini atau versinya tidak lebih baru."
+        }
+
+        val currentCerts = extractSignatureHexes(current)
+        val archiveCerts = extractSignatureHexes(archive).ifEmpty { extractJarCertHexes(apk) }
+
+        // Only abort before PackageInstaller if Android/JAR actually decoded archive certificates AND they differ.
+        // Android's PackageInstaller still enforces cryptographic signature matching during installation.
+        if (currentCerts.isNotEmpty() && archiveCerts.isNotEmpty()) {
+            check(currentCerts == archiveCerts) {
+                "Sertifikat APK berbeda dari aplikasi terpasang (${currentCerts.first().take(8)} vs ${archiveCerts.first().take(8)}). Hubungi pengelola; pasang lewat Browser tanpa menghapus app, atau uninstall hanya jika perangkat memakai build uji lain."
+            }
+        }
     }
+
+    @Suppress("DEPRECATION")
+    private fun extractSignatureHexes(info: android.content.pm.PackageInfo): Set<String> {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val hexes = linkedSetOf<String>()
+        if (Build.VERSION.SDK_INT >= 28) {
+            val signing = info.signingInfo
+            val v2 = signing?.apkContentsSigners ?: signing?.signingCertificateHistory
+            v2?.forEach { sig ->
+                hexes.add(digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) })
+            }
+        }
+        if (hexes.isEmpty()) {
+            info.signatures?.forEach { sig ->
+                hexes.add(digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) })
+            }
+        }
+        return hexes
+    }
+
+    private fun extractJarCertHexes(apk: File): Set<String> = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val certs = linkedSetOf<String>()
+        java.util.jar.JarFile(apk).use { jar ->
+            val manifestEntry = jar.getJarEntry("AndroidManifest.xml") ?: return@use
+            jar.getInputStream(manifestEntry).use { it.readBytes() }
+            manifestEntry.certificates?.forEach { cert ->
+                digest.reset()
+                certs.add(digest.digest(cert.encoded).joinToString("") { "%02x".format(it) })
+            }
+        }
+        certs
+    }.getOrDefault(emptySet())
     override fun onDestroy() { call?.cancel(); dialog?.dismiss(); super.onDestroy() }
 }
 

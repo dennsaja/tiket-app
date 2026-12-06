@@ -1,14 +1,14 @@
 {
-  "versionCode": 22,
-  "versionName": "3.10.0",
+  "versionCode": 23,
+  "versionName": "3.10.1",
   "minSupportedVersion": 1,
   "downloadUrl": "/downloads/helpdesk-teknisi.apk",
-  "updatedAt": "2026-12-06T14:41:36.331Z",
-  "sha256": "d5712d853dfd51ce40303845bdb92ea8269151e2a1ce92fa3f3784478fac056d",
-  "fileSizeBytes": 6216175,
-  "androidSourceSha256": "ec8748f707a91886d1636e4558437ca5eac5d8e6a710ac68a8a1d5cfa2cd57d9",
+  "updatedAt": "2026-12-06T15:13:37.079Z",
+  "sha256": "ce10ee5d8d11389b3d9639e99eaf5298b6aad4071d84385347352d42ee1f0205",
+  "fileSizeBytes": 6217912,
+  "androidSourceSha256": "31fc42529130d59cddef26a4b7adfe8c248daceb80b226337244233aa0425ec2",
   "apiOrigin": "https://helpdesk.infinityteknik.net",
   "frontendOrigin": "https://helpdesk.infinityteknik.net",
   "cdnOrigin": "https://helpdesk.infinityteknik.net",
-  "releaseNotes": "v3.10.0: Penyelarasan font & tampilan tab Cek Redaman dengan web, filter status ONT/ONU Online & Offline, popup update langsung untuk seluruh role (diarahkan ke tab Pengaturan jika ditunda), serta upgrade in-place tanpa install ulang."
+  "releaseNotes": "v3.10.1: Perbaikan pembacaan sertifikat APK pada updater Android agar tidak salah menolak pembaruan in-place, penyelarasan UI Cek Redaman, filter Online/Offline ONT, dan redirect ke tab Pengaturan jika update ditunda."
 }
