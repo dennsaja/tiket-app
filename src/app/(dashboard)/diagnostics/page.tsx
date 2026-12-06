@@ -269,7 +269,10 @@ function CpeDiagnosticsContent() {
     {
       id: "devices",
       label: "Perangkat Terhubung",
-      count: selectedDevice?.connectedDevices.length,
+      count:
+        selectedDevice?.connectedDevices.length ||
+        selectedDevice?.activeDevicesCount ||
+        0,
     },
   ];
 
@@ -680,6 +683,7 @@ function CpeDiagnosticsContent() {
                     {[
                       selectedDevice.manufacturer,
                       selectedDevice.model,
+                      selectedDevice.ponMode ? `Mode: ${selectedDevice.ponMode}` : null,
                       selectedDevice.serialNumber ? `SN: ${selectedDevice.serialNumber}` : null,
                       selectedDevice.lastInformAt
                         ? `Inform ${formatRelativeTime(selectedDevice.lastInformAt)}`
@@ -759,7 +763,9 @@ function CpeDiagnosticsContent() {
                 <div className="rounded-lg border border-zinc-100 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/50">
                   <p className="text-[11px] text-zinc-500">Perangkat Terhubung</p>
                   <p className="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                    {selectedDevice.connectedDevices.filter((c) => c.active).length}
+                    {selectedDevice.connectedDevices.filter((c) => c.active).length ||
+                      selectedDevice.activeDevicesCount ||
+                      0}
                     <span className="text-xs font-normal text-zinc-500 ml-1">aktif</span>
                   </p>
                 </div>
@@ -1099,7 +1105,9 @@ function CpeDiagnosticsContent() {
                 <div className="p-5">
                   {selectedDevice.connectedDevices.length === 0 ? (
                     <p className="py-8 text-center text-xs text-zinc-500">
-                      Belum ada daftar perangkat LAN/WiFi yang terbaca. Klik &ldquo;Refresh Live ONT&rdquo; untuk menyegarkan tabel host.
+                      {selectedDevice.activeDevicesCount
+                        ? `Terdeteksi ${selectedDevice.activeDevicesCount} klien WiFi aktif dari penghitung SSID/VirtualParameters, namun tabel detail MAC/IP Host belum terisi di ONT ini. Klik "Refresh Live ONT" untuk menarik ulang tabel host.`
+                        : 'Belum ada daftar perangkat LAN/WiFi yang terbaca. Klik "Refresh Live ONT" untuk menyegarkan tabel host.'}
                     </p>
                   ) : (
                     <div

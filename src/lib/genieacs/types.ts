@@ -83,6 +83,8 @@ export interface CpeDiagnosticDevice {
   online: boolean;
   lastInformAt: string | null;
   uptimeSeconds: number | null;
+  ponMode?: string | null;
+  activeDevicesCount?: number | null;
   tags: string[];
   optical: CpeOpticalInfo;
   wan: CpeWanInfo;

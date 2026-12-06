@@ -11,15 +11,28 @@ import type {
 const ONLINE_THRESHOLD_MS = 15 * 60 * 1000; // 15 minutes since last TR-069 inform
 
 /**
- * Unwraps GenieACS parameter node (`{ _value: ... }` or primitive) safely.
+ * Unwraps GenieACS parameter node (`{ _value: ... }`, tuple array, or primitive) safely.
+ * Returns null for GenieACS metadata/container objects without `_value` so they never coerce to "[object Object]".
  */
 export function unwrapValue(node: unknown): unknown {
-  if (node === null || node === undefined) return null;
-  if (typeof node === "object") {
-    const record = node as Record<string, unknown>;
-    if ("_value" in record) return record._value;
+  let cur: unknown = node;
+  for (let depth = 0; depth < 4; depth++) {
+    if (cur === null || cur === undefined) return null;
+    if (Array.isArray(cur)) {
+      cur = cur[0];
+      continue;
+    }
+    if (typeof cur === "object") {
+      const record = cur as Record<string, unknown>;
+      if ("_value" in record) {
+        cur = record._value;
+        continue;
+      }
+      return null;
+    }
+    return cur;
   }
-  return node;
+  return null;
 }
 
 export function getParam(root: Record<string, unknown>, path: string): unknown {
@@ -35,9 +48,15 @@ export function getParam(root: Record<string, unknown>, path: string): unknown {
 export function firstString(root: Record<string, unknown>, paths: string[]): string | null {
   for (const p of paths) {
     const val = getParam(root, p);
-    if (val !== null && val !== undefined) {
+    if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
       const str = String(val).trim();
-      if (str.length > 0 && str !== "null" && str !== "undefined" && str !== "N/A") {
+      if (
+        str.length > 0 &&
+        str !== "null" &&
+        str !== "undefined" &&
+        str !== "N/A" &&
+        str !== "[object Object]"
+      ) {
         return str;
       }
     }
@@ -50,12 +69,69 @@ export function firstNumber(root: Record<string, unknown>, paths: string[]): num
     const val = getParam(root, p);
     if (val === null || val === undefined || val === "") continue;
     if (typeof val === "number" && Number.isFinite(val)) return val;
-    const cleaned = String(val).replace(/,/g, ".").replace(/[^\d.+-]/g, "");
-    if (!cleaned) continue;
-    const parsed = Number(cleaned);
-    if (Number.isFinite(parsed)) return parsed;
+    if (typeof val === "string") {
+      const str = val.trim();
+      if (!str || /^(-?inf|nan|n\/a|--|null|\[object object\])$/i.test(str)) continue;
+      const cleaned = str.replace(/,/g, ".").replace(/[^\d.+-]/g, "");
+      if (!cleaned) continue;
+      const parsed = Number(cleaned);
+      if (Number.isFinite(parsed)) return parsed;
+    }
   }
   return null;
+}
+
+/**
+ * Parses seconds OR formatted GenieACS VirtualParameter uptime strings such as "3d 04:12:09".
+ */
+export function parseUptimeSeconds(raw: unknown): number | null {
+  const val = unwrapValue(raw);
+  if (val === null || val === undefined || val === "") return null;
+  if (typeof val === "number" && Number.isFinite(val) && val >= 0) return Math.round(val);
+  if (typeof val !== "string") return null;
+  const text = val.trim();
+  if (!text || /^n\/a|null|\[object object\]$/i.test(text)) return null;
+
+  const dhms = text.match(/^(?:(\d+)\s*d\s+)?(\d{1,2}):(\d{1,2}):(\d{1,2})$/i);
+  if (dhms) {
+    const days = dhms[1] ? Number(dhms[1]) : 0;
+    const hrs = Number(dhms[2]);
+    const mins = Number(dhms[3]);
+    const secs = Number(dhms[4]);
+    if ([days, hrs, mins, secs].every(Number.isFinite)) {
+      return days * 86400 + hrs * 3600 + mins * 60 + secs;
+    }
+  }
+
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    const num = Number(text);
+    return Number.isFinite(num) && num >= 0 ? Math.round(num) : null;
+  }
+  return null;
+}
+
+export function firstUptimeSeconds(root: Record<string, unknown>, paths: string[]): number | null {
+  for (const p of paths) {
+    const secs = parseUptimeSeconds(getParam(root, p));
+    if (secs !== null) return secs;
+  }
+  return null;
+}
+
+function decodeHexSerialIfGpon(serial: string, ponMode: string | null): string {
+  const clean = serial.trim();
+  if (!clean) return clean;
+  if (!/^[0-9A-Fa-f]{12,16}$/.test(clean)) return clean;
+  if (clean.toLowerCase().includes("40ee15")) return clean;
+  if (ponMode && ponMode.toUpperCase().includes("EPON")) return clean;
+  const hexPart = clean.slice(0, 8);
+  let textPart = "";
+  for (let i = 0; i < hexPart.length; i += 2) {
+    const code = Number.parseInt(hexPart.slice(i, i + 2), 16);
+    if (code < 0x20 || code > 0x7e) return clean;
+    textPart += String.fromCharCode(code);
+  }
+  return textPart + clean.slice(8);
 }
 
 export function firstBoolean(root: Record<string, unknown>, paths: string[]): boolean | null {
@@ -149,30 +225,80 @@ function numericObjectEntries(obj: unknown): Array<[string, Record<string, unkno
     .sort((a, b) => Number(a[0]) - Number(b[0])) as Array<[string, Record<string, unknown>]>;
 }
 
-function extractOptical(doc: Record<string, unknown>): CpeOpticalInfo {
-  const rxRaw =
-    getParam(doc, "VirtualParameters.RXPower") ??
-    getParam(doc, "VirtualParameters.rxPower") ??
-    getParam(doc, "VirtualParameters.OpticalRXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_GponInterafceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_GponInterfaceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_ZTE-COM_WANPONInterfaceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_FH_GponInterfaceConfig.RXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_CU_GponInterfaceConfig.RXPower") ??
-    getParam(doc, "Device.Optical.Interface.1.OpticalSignalLevel");
+function convertTemperatureRaw(val: number | null): number | null {
+  if (val === null || !Number.isFinite(val)) return null;
+  if (val <= 150) return Math.round(val * 10) / 10;
+  // Matches CSV `gettemp` calibration for raw TR-069 transceiver readings (>150)
+  if (val > 1000) {
+    const temp = 0.003684162 * val + 2.521054;
+    return Math.round(temp * 10) / 10;
+  }
+  return Math.round((val / 256) * 10) / 10;
+}
 
-  const txRaw =
-    getParam(doc, "VirtualParameters.TXPower") ??
-    getParam(doc, "VirtualParameters.txPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_GponInterafceConfig.TXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_GponInterfaceConfig.TXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.TXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_ZTE-COM_WANPONInterfaceConfig.TXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.TXPower") ??
-    getParam(doc, "InternetGatewayDevice.WANDevice.1.X_FH_GponInterfaceConfig.TXPower") ??
-    getParam(doc, "Device.Optical.Interface.1.TransmitOpticalLevel");
+function extractOptical(doc: Record<string, unknown>): CpeOpticalInfo {
+  const wanDeviceEntries = numericObjectEntries((doc.InternetGatewayDevice as any)?.WANDevice);
+  const wanIndices = wanDeviceEntries.length > 0 ? wanDeviceEntries.map(([idx]) => idx) : ["1"];
+
+  const rxPaths = [
+    "VirtualParameters.RXPower",
+    "VirtualParameters.rxPower",
+    "VirtualParameters.OpticalRXPower",
+    ...wanIndices.flatMap((idx) => [
+      `InternetGatewayDevice.WANDevice.${idx}.X_ZTE-COM_WANPONInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterafceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_HW_GponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_FH_GponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_EponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_GponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_EponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_GponInterfaceConfig.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANEPONInterfaceConfig.OpticalTransceiver.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANGPONInterfaceConfig.OpticalTransceiver.RXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_GponInterfaceConfig.RXPower`,
+    ]),
+    "InternetGatewayDevice.X_ALU_OntOpticalParam.RXPower",
+    "Device.Optical.Interface.1.OpticalSignalLevel",
+  ];
+
+  const txPaths = [
+    "VirtualParameters.TXPower",
+    "VirtualParameters.txPower",
+    ...wanIndices.flatMap((idx) => [
+      `InternetGatewayDevice.WANDevice.${idx}.X_ZTE-COM_WANPONInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterafceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_HW_GponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_FH_GponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_EponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_GponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_EponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_GponInterfaceConfig.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANEPONInterfaceConfig.OpticalTransceiver.TXPower`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANGPONInterfaceConfig.OpticalTransceiver.TXPower`,
+    ]),
+    "InternetGatewayDevice.X_ALU_OntOpticalParam.TXPower",
+    "Device.Optical.Interface.1.TransmitOpticalLevel",
+  ];
+
+  let rxRaw: unknown = null;
+  for (const p of rxPaths) {
+    const candidate = getParam(doc, p);
+    if (candidate !== null && candidate !== undefined && String(candidate).trim() !== "" && String(candidate).trim() !== "N/A") {
+      rxRaw = candidate;
+      break;
+    }
+  }
+
+  let txRaw: unknown = null;
+  for (const p of txPaths) {
+    const candidate = getParam(doc, p);
+    if (candidate !== null && candidate !== undefined && String(candidate).trim() !== "" && String(candidate).trim() !== "N/A") {
+      txRaw = candidate;
+      break;
+    }
+  }
 
   const oltRxRaw =
     getParam(doc, "VirtualParameters.OLTRXPower") ??
@@ -182,24 +308,38 @@ function extractOptical(doc: Record<string, unknown>): CpeOpticalInfo {
   const txPowerDbm = normalizeOpticalDbm(txRaw, "tx");
   const oltRxPowerDbm = normalizeOpticalDbm(oltRxRaw, "rx");
 
-  let temperatureC = firstNumber(doc, [
+  const rawTemp = firstNumber(doc, [
+    "VirtualParameters.gettemp",
     "VirtualParameters.ponTemperature",
     "VirtualParameters.temperature",
-    "InternetGatewayDevice.WANDevice.1.X_GponInterafceConfig.TransceiverTemperature",
-    "InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.TransceiverTemperature",
-    "InternetGatewayDevice.WANDevice.1.X_ZTE-COM_WANPONInterfaceConfig.TransceiverTemperature",
-    "InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.TransceiverTemperature",
+    ...wanIndices.flatMap((idx) => [
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANEPONInterfaceConfig.OpticalTransceiver.Temperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANGPONInterfaceConfig.OpticalTransceiver.Temperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_ZTE-COM_WANPONInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_EponInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_GponInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterafceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_HW_GponInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_EponInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_GponInterfaceConfig.TransceiverTemperature`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_FH_GponInterfaceConfig.TransceiverTemperature`,
+    ]),
   ]);
-  if (temperatureC !== null && temperatureC > 200) {
-    temperatureC = Math.round((temperatureC / 256) * 10) / 10;
-  }
+  const temperatureC = convertTemperatureRaw(rawTemp);
 
   let voltageV = firstNumber(doc, [
     "VirtualParameters.ponVoltage",
-    "InternetGatewayDevice.WANDevice.1.X_GponInterafceConfig.SupplyVoltage",
-    "InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.SupplyVoltage",
-    "InternetGatewayDevice.WANDevice.1.X_ZTE-COM_WANPONInterfaceConfig.SupplyVoltage",
-    "InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.SupplyVoltage",
+    ...wanIndices.flatMap((idx) => [
+      `InternetGatewayDevice.WANDevice.${idx}.X_GponInterafceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_HW_GponInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_ZTE-COM_WANPONInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_GponInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CMCC_EponInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_GponInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CT-COM_EponInterfaceConfig.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANGPONInterfaceConfig.OpticalTransceiver.SupplyVoltage`,
+      `InternetGatewayDevice.WANDevice.${idx}.X_CU_WANEPONInterfaceConfig.OpticalTransceiver.SupplyVoltage`,
+    ]),
   ]);
   if (voltageV !== null && voltageV > 100) {
     // mV or 100 uV units -> V
@@ -232,64 +372,68 @@ function extractOptical(doc: Record<string, unknown>): CpeOpticalInfo {
 function extractWan(doc: Record<string, unknown>): CpeWanInfo {
   const interfaces: CpeWanInterface[] = [];
 
-  // TR-098 WANConnectionDevice enumeration
-  const wanConnContainer = getParam(doc, "InternetGatewayDevice.WANDevice.1.WANConnectionDevice") ??
-    ((doc.InternetGatewayDevice as any)?.WANDevice?.["1"]?.WANConnectionDevice);
+  // TR-098 WANConnectionDevice enumeration across all numeric WANDevice nodes (1..N)
+  const wanDeviceEntries = numericObjectEntries((doc.InternetGatewayDevice as any)?.WANDevice);
+  for (const [wanIdx, wanDevObj] of wanDeviceEntries) {
+    for (const [connIdx, connObj] of numericObjectEntries(wanDevObj.WANConnectionDevice)) {
+      for (const [pppIdx, pppObj] of numericObjectEntries(connObj.WANPPPConnection)) {
+        const name =
+          firstString(pppObj, ["Name", "X_HW_SERVICELIST", "ConnectionType"]) ||
+          `WAN${wanIdx}_${connIdx}_PPP${pppIdx}`;
+        const rawConnType = firstString(pppObj, ["ConnectionType"]);
+        const isBridged = rawConnType === "PPPoE_Bridged" || rawConnType?.toLowerCase() === "bridge";
+        const pppoeUsername = isBridged ? null : firstString(pppObj, ["Username"]);
+        const ipv4 = isBridged ? null : firstString(pppObj, ["ExternalIPAddress"]);
+        const ipv6 = firstString(pppObj, ["X_HW_IPv6.IPv6Address.1.IPAddress", "X_ZTE-COM_IPv6Address"]);
+        const status = firstString(pppObj, ["ConnectionStatus"]) || (isBridged ? "Bridged" : "Unknown");
+        const macAddress = firstString(pppObj, ["MACAddress"]);
+        const vlanId = firstNumber(pppObj, [
+          "X_HW_VLAN",
+          "X_ZTE-COM_VLANID",
+          "X_CT-COM_WANGponLinkConfig.VLANIDMark",
+          "VLANID",
+        ]);
+        const uptimeSeconds = firstUptimeSeconds(pppObj, ["Uptime"]);
+        interfaces.push({
+          name,
+          connectionType: isBridged ? "Bridge" : "PPPoE",
+          status,
+          pppoeUsername,
+          ipv4: ipv4 === "0.0.0.0" ? null : ipv4,
+          ipv6,
+          macAddress,
+          vlanId,
+          uptimeSeconds,
+        });
+      }
 
-  for (const [connIdx, connObj] of numericObjectEntries(wanConnContainer)) {
-    for (const [pppIdx, pppObj] of numericObjectEntries(connObj.WANPPPConnection)) {
-      const name =
-        firstString(pppObj, ["Name", "X_HW_SERVICELIST", "ConnectionType"]) ||
-        `WAN${connIdx}_PPP${pppIdx}`;
-      const pppoeUsername = firstString(pppObj, ["Username"]);
-      const ipv4 = firstString(pppObj, ["ExternalIPAddress"]);
-      const ipv6 = firstString(pppObj, ["X_HW_IPv6.IPv6Address.1.IPAddress", "X_ZTE-COM_IPv6Address"]);
-      const status = firstString(pppObj, ["ConnectionStatus"]) || "Unknown";
-      const macAddress = firstString(pppObj, ["MACAddress"]);
-      const vlanId = firstNumber(pppObj, [
-        "X_HW_VLAN",
-        "X_ZTE-COM_VLANID",
-        "X_CT-COM_WANGponLinkConfig.VLANIDMark",
-        "VLANID",
-      ]);
-      const uptimeSeconds = firstNumber(pppObj, ["Uptime"]);
-      interfaces.push({
-        name,
-        connectionType: "PPPoE",
-        status,
-        pppoeUsername,
-        ipv4: ipv4 === "0.0.0.0" ? null : ipv4,
-        ipv6,
-        macAddress,
-        vlanId,
-        uptimeSeconds,
-      });
-    }
-
-    for (const [ipIdx, ipObj] of numericObjectEntries(connObj.WANIPConnection)) {
-      const name =
-        firstString(ipObj, ["Name", "X_HW_SERVICELIST", "ConnectionType"]) ||
-        `WAN${connIdx}_IP${ipIdx}`;
-      const ipv4 = firstString(ipObj, ["ExternalIPAddress"]);
-      const status = firstString(ipObj, ["ConnectionStatus"]) || "Unknown";
-      const macAddress = firstString(ipObj, ["MACAddress"]);
-      const vlanId = firstNumber(ipObj, [
-        "X_HW_VLAN",
-        "X_ZTE-COM_VLANID",
-        "VLANID",
-      ]);
-      const uptimeSeconds = firstNumber(ipObj, ["Uptime"]);
-      interfaces.push({
-        name,
-        connectionType: firstString(ipObj, ["AddressingType"]) || "IPoE/DHCP",
-        status,
-        pppoeUsername: null,
-        ipv4: ipv4 === "0.0.0.0" ? null : ipv4,
-        ipv6: null,
-        macAddress,
-        vlanId,
-        uptimeSeconds,
-      });
+      for (const [ipIdx, ipObj] of numericObjectEntries(connObj.WANIPConnection)) {
+        const name =
+          firstString(ipObj, ["Name", "X_HW_SERVICELIST", "ConnectionType"]) ||
+          `WAN${wanIdx}_${connIdx}_IP${ipIdx}`;
+        const rawConnType = firstString(ipObj, ["ConnectionType"]);
+        const isBridged = rawConnType?.toLowerCase() === "bridge" || rawConnType === "IP_Bridged";
+        const ipv4 = isBridged ? null : firstString(ipObj, ["ExternalIPAddress"]);
+        const status = firstString(ipObj, ["ConnectionStatus"]) || (isBridged ? "Bridged" : "Unknown");
+        const macAddress = firstString(ipObj, ["MACAddress"]);
+        const vlanId = firstNumber(ipObj, [
+          "X_HW_VLAN",
+          "X_ZTE-COM_VLANID",
+          "VLANID",
+        ]);
+        const uptimeSeconds = firstUptimeSeconds(ipObj, ["Uptime"]);
+        interfaces.push({
+          name,
+          connectionType: isBridged ? "Bridge" : (firstString(ipObj, ["AddressingType"]) || "IPoE/DHCP"),
+          status,
+          pppoeUsername: null,
+          ipv4: ipv4 === "0.0.0.0" ? null : ipv4,
+          ipv6: null,
+          macAddress,
+          vlanId,
+          uptimeSeconds,
+        });
+      }
     }
   }
 
@@ -314,7 +458,7 @@ function extractWan(doc: Record<string, unknown>): CpeWanInfo {
     }
   }
 
-  // Prefer Internet/PPPoE interface with username or connected IP as primary WAN
+  // Prefer non-bridge Internet/PPPoE interface with username or connected IP as primary WAN
   const primary =
     interfaces.find((item) => item.pppoeUsername && /connected|up/i.test(item.status)) ||
     interfaces.find((item) => item.pppoeUsername) ||
@@ -324,18 +468,25 @@ function extractWan(doc: Record<string, unknown>): CpeWanInfo {
     null;
 
   const vpPppoe = firstString(doc, [
+    "VirtualParameters.pppoeUsername2",
     "VirtualParameters.pppoeUsername",
     "VirtualParameters.PPPoEUsername",
     "VirtualParameters.pppoe_username",
   ]);
   const vpWanIp = firstString(doc, [
+    "VirtualParameters.pppoeIP",
+    "VirtualParameters.IPTR069",
     "VirtualParameters.wanIp",
     "VirtualParameters.ExternalIPAddress",
     "VirtualParameters.pppoeIp",
   ]);
   const vpMac = firstString(doc, [
-    "VirtualParameters.wanMac",
     "VirtualParameters.pppoeMac",
+    "VirtualParameters.PonMac",
+    "VirtualParameters.wanMac",
+  ]);
+  const vpPppUptime = firstUptimeSeconds(doc, [
+    "VirtualParameters.getpppuptime",
   ]);
 
   const gateway = firstString(doc, [
@@ -361,7 +512,7 @@ function extractWan(doc: Record<string, unknown>): CpeWanInfo {
     vlanId: primary?.vlanId ?? null,
     gateway,
     dnsServers,
-    uptimeSeconds: primary?.uptimeSeconds ?? null,
+    uptimeSeconds: vpPppUptime ?? primary?.uptimeSeconds ?? null,
     interfaces,
   };
 }
@@ -415,7 +566,9 @@ function extractSsids(doc: Record<string, unknown>): {
       }
     }
 
-    const totalAssoc = firstNumber(wlanObj, ["TotalAssociations"]) ?? assocEntries.length;
+    const totalAssoc =
+      firstNumber(wlanObj, ["TotalAssociations", "WLAN_AssociatedDeviceNumberOfEntries"]) ??
+      assocEntries.length;
     const securityMode = firstString(wlanObj, [
       "BeaconType",
       "WPAEncryptionModes",
@@ -556,12 +709,21 @@ export function normalizeGenieAcsDevice(rawDoc: Record<string, unknown>, nowMs =
     : {}) as Record<string, unknown>;
 
   const deviceId = String(rawDoc._id || "");
-  const serialNumber =
+  const ponMode =
+    firstString(rawDoc, [
+      "VirtualParameters.getponmode",
+      "InternetGatewayDevice.DeviceInfo.X_HW_UpPortMode",
+      "InternetGatewayDevice.WANDevice.1.WANCommonInterfaceConfig.WANAccessType",
+    ]) || null;
+
+  const vpSerial = firstString(rawDoc, ["VirtualParameters.getSerialNumber"]);
+  const rawSerialNumber =
     firstString(rawDoc, [
       "_deviceId._SerialNumber",
       "InternetGatewayDevice.DeviceInfo.SerialNumber",
       "Device.DeviceInfo.SerialNumber",
     ]) || (typeof deviceIdObj._SerialNumber === "string" ? deviceIdObj._SerialNumber : null);
+  const serialNumber = vpSerial ? decodeHexSerialIfGpon(vpSerial, ponMode) : rawSerialNumber;
 
   const manufacturer =
     firstString(rawDoc, [
@@ -593,7 +755,8 @@ export function normalizeGenieAcsDevice(rawDoc: Record<string, unknown>, nowMs =
     "Device.DeviceInfo.HardwareVersion",
   ]);
 
-  const uptimeSeconds = firstNumber(rawDoc, [
+  const uptimeSeconds = firstUptimeSeconds(rawDoc, [
+    "VirtualParameters.getdeviceuptime",
     "InternetGatewayDevice.DeviceInfo.UpTime",
     "Device.DeviceInfo.UpTime",
   ]);
@@ -611,6 +774,10 @@ export function normalizeGenieAcsDevice(rawDoc: Record<string, unknown>, nowMs =
   const wan = extractWan(rawDoc);
   const { ssids, macSignalMap } = extractSsids(rawDoc);
   const connectedDevices = extractConnectedDevices(rawDoc, macSignalMap);
+  const vpActiveCount = firstNumber(rawDoc, ["VirtualParameters.activedevices"]);
+  const ssidAssocSum = ssids.reduce((acc, s) => acc + s.associatedCount, 0);
+  const hostActiveCount = connectedDevices.filter((c) => c.active).length;
+  const activeDevicesCount = vpActiveCount ?? (hostActiveCount > 0 ? hostActiveCount : ssidAssocSum);
 
   return {
     deviceId,
@@ -623,6 +790,8 @@ export function normalizeGenieAcsDevice(rawDoc: Record<string, unknown>, nowMs =
     online,
     lastInformAt,
     uptimeSeconds,
+    ponMode,
+    activeDevicesCount,
     tags,
     optical,
     wan,

@@ -95,20 +95,29 @@ export function buildGenieAcsQuery(rawQuery: string, mode: CpeSearchMode = "all"
 
   const pppoeClauses = [
     { "VirtualParameters.pppoeUsername._value": rx },
+    { "VirtualParameters.pppoeUsername2._value": rx },
     { "VirtualParameters.PPPoEUsername._value": rx },
     { "VirtualParameters.pppoe_username._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Username._value": rx },
-    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.Username._value": rx },
-    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.1.Username._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.2.Username._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.Username._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.2.Username._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.1.Username._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.1.Username._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.5.WANPPPConnection.1.Username._value": rx },
     { "Device.PPP.Interface.1.Username._value": rx },
   ];
 
   const wanClauses = [
+    { "VirtualParameters.pppoeIP._value": rx },
+    { "VirtualParameters.IPTR069._value": rx },
     { "VirtualParameters.wanIp._value": rx },
     { "VirtualParameters.ExternalIPAddress._value": rx },
     { "VirtualParameters.pppoeIp._value": rx },
+    { "VirtualParameters.pppoeMac._value": rx },
+    { "VirtualParameters.PonMac._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.ExternalIPAddress._value": rx },
+    { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.2.ExternalIPAddress._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.ExternalIPAddress._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress._value": rx },
     { "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANIPConnection.1.ExternalIPAddress._value": rx },
@@ -118,6 +127,8 @@ export function buildGenieAcsQuery(rawQuery: string, mode: CpeSearchMode = "all"
   const serialClauses = [
     { _id: rx },
     { "_deviceId._SerialNumber": rx },
+    { "VirtualParameters.getSerialNumber._value": rx },
+    { "VirtualParameters.PonMac._value": rx },
     { "InternetGatewayDevice.DeviceInfo.SerialNumber._value": rx },
     { "Device.DeviceInfo.SerialNumber._value": rx },
     { _tags: rx },
@@ -429,7 +440,9 @@ export async function summonAndRefreshCpeDevice(deviceId: string): Promise<{
       body: JSON.stringify({
         name: "getParameterValues",
         parameterNames: [
-          "InternetGatewayDevice.WANDevice.1.",
+          "InternetGatewayDevice.DeviceInfo.",
+          "InternetGatewayDevice.WANDevice.",
+          "InternetGatewayDevice.X_ALU_OntOpticalParam.",
           "InternetGatewayDevice.LANDevice.1.WLANConfiguration.",
           "InternetGatewayDevice.LANDevice.1.Hosts.",
           "VirtualParameters.",

@@ -186,6 +186,84 @@ describe("GenieACS optical and parameter normalization", () => {
       active: true,
     });
   });
+
+  it("maps GenieACS VirtualParameters CSV fields safely without ever emitting [object Object]", () => {
+    const rawDoc = {
+      _id: "000000-F670L-5A54454712345678",
+      _lastInform: new Date().toISOString(),
+      _deviceId: {
+        _Manufacturer: "ZTE",
+        _ProductClass: "F670L",
+        _SerialNumber: "5A54454712345678",
+      },
+      VirtualParameters: {
+        RXPower: { _value: "-18.92", _type: "xsd:string" },
+        getSerialNumber: { _value: "ZTEG12345678", _type: "xsd:string" },
+        pppoeUsername2: { _value: "client.rt05@net", _type: "xsd:string" },
+        pppoeIP: { _value: "10.20.30.40", _type: "xsd:string" },
+        IPTR069: { _value: "172.16.5.99", _type: "xsd:string" },
+        pppoeMac: { _value: "AA:11:22:33:44:55", _type: "xsd:string" },
+        getponmode: { _value: "GPON", _type: "xsd:string" },
+        gettemp: { _value: "44", _type: "xsd:string" },
+        getdeviceuptime: { _value: "2d 03:04:05" },
+        getpppuptime: { _value: "1d 02:03:04" },
+        activedevices: { _value: 5 },
+      },
+      InternetGatewayDevice: {
+        DeviceInfo: {
+          ModelName: { _timestamp: "2026-12-06T00:00:00Z" }, // object without _value must NOT become [object Object]
+          UpTime: { _object: true },
+        },
+        WANDevice: {
+          "1": {
+            X_CMCC_EponInterfaceConfig: {
+              RXPower: { _value: 120 },
+              TransceiverTemperature: { _value: 11509 },
+            },
+            WANConnectionDevice: {
+              "1": {
+                WANPPPConnection: {
+                  "1": {
+                    Name: { _object: true }, // metadata/container node without _value
+                    ConnectionType: { _value: "PPPoE_Bridged" },
+                    Username: { _timestamp: "2026-12-06T00:00:00Z" },
+                  },
+                },
+              },
+            },
+          },
+        },
+        LANDevice: {
+          "1": {
+            WLANConfiguration: {
+              "1": {
+                SSID: { _value: "RumahWiFi" },
+                Enable: { _value: true },
+                WLAN_AssociatedDeviceNumberOfEntries: { _value: 3 },
+                Channel: { _timestamp: "2026-12-06T00:00:00Z" },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const normalized = normalizeGenieAcsDevice(rawDoc);
+    expect(JSON.stringify(normalized)).not.toContain("[object Object]");
+    expect(normalized.serialNumber).toBe("ZTEG12345678");
+    expect(normalized.model).toBe("F670L");
+    expect(normalized.ponMode).toBe("GPON");
+    expect(normalized.uptimeSeconds).toBe(2 * 86400 + 3 * 3600 + 4 * 60 + 5);
+    expect(normalized.optical.rxPowerDbm).toBe(-18.92);
+    expect(normalized.optical.temperatureC).toBe(44);
+    expect(normalized.wan.pppoeUsername).toBe("client.rt05@net");
+    expect(normalized.wan.ipv4).toBe("10.20.30.40");
+    expect(normalized.wan.macAddress).toBe("AA:11:22:33:44:55");
+    expect(normalized.wan.uptimeSeconds).toBe(86400 + 2 * 3600 + 3 * 60 + 4);
+    expect(normalized.ssids[0].associatedCount).toBe(3);
+    expect(normalized.ssids[0].channel).toBeNull();
+    expect(normalized.activeDevicesCount).toBe(5);
+  });
 });
 
 describe("Diagnostics API authorization", () => {
