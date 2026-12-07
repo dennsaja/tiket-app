@@ -13,7 +13,7 @@ import net.infinityteknik.helpdesk.data.SessionManager
 import java.net.URL
 
 class AvatarView(context: Context) : FrameLayout(context) {
-    private val initials = HelpdeskTheme.text(context, "", 19f, HelpdeskTheme.text, true).apply { gravity = Gravity.CENTER }
+    private val initials = HelpdeskTheme.text(context, "", 16f, android.graphics.Color.WHITE, true).apply { gravity = Gravity.CENTER }
     private val photo = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = GONE }
     private var request: Job? = null
     init {

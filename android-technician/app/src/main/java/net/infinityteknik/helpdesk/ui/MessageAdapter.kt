@@ -28,8 +28,8 @@ class MessageAdapter : ListAdapter<TicketMessage, MessageAdapter.Holder>(object 
         private val row = LinearLayout(context).apply { gravity = Gravity.BOTTOM; orientation = LinearLayout.HORIZONTAL }
         private val avatar = AvatarView(context)
         private val bubble = HelpdeskTheme.column(context, 14)
-        private val author = HelpdeskTheme.text(context, "", 11f, Color.rgb(170,185,255), true)
-        private val text = HelpdeskTheme.text(context, "", 14f).apply { setTextIsSelectable(true); autoLinkMask = Linkify.WEB_URLS; setLinkTextColor(Color.rgb(211,222,255)) }
+        private val author = HelpdeskTheme.text(context, "", 11f, HelpdeskTheme.blue, true)
+        private val text = HelpdeskTheme.text(context, "", 14f).apply { setTextIsSelectable(true); autoLinkMask = Linkify.WEB_URLS; setLinkTextColor(HelpdeskTheme.blue) }
         private val time = HelpdeskTheme.text(context, "", 9f, HelpdeskTheme.muted).apply { gravity = Gravity.END; setPadding(0, dp(8), 0, 0) }
         init {
             root.layoutParams = RecyclerView.LayoutParams(-1, -2)
@@ -47,8 +47,10 @@ class MessageAdapter : ListAdapter<TicketMessage, MessageAdapter.Holder>(object 
             author.visibility = if(own) View.GONE else View.VISIBLE
             author.text = (message.authorName ?: "Tim") + " · " + ProfileActivity.roleLabel(message.authorRole)
             text.text = message.content
+            text.setTextColor(if (own) Color.WHITE else HelpdeskTheme.text)
+            text.setLinkTextColor(if (own) Color.WHITE else HelpdeskTheme.blue)
             text.maxWidth = (context.resources.displayMetrics.widthPixels * .7f).toInt()
-            time.setTextColor(if(own) Color.rgb(226,231,255) else HelpdeskTheme.muted)
+            time.setTextColor(if(own) Color.rgb(219, 234, 254) else HelpdeskTheme.muted)
             val parsed = TicketAdapter.parseIsoDate(message.createdAt)
             val zone = TimeZone.getTimeZone("Asia/Jakarta")
             time.text = parsed?.let { SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone }.format(it) }.orEmpty()

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { ApkPublisher } from "./apk-publisher";
+import { IconCustomizer } from "./icon-customizer";
 import { Button } from "@/components/ui/button";
 import {
   MobileConfig,
@@ -371,6 +372,9 @@ export function MobileConsole({
 
       {/* LANGKAH 2: Push APK OTA + Status Per Akun */}
       <ApkPublisher />
+
+      {/* KUSTOMISASI ICON ANDROID (NOC) */}
+      <IconCustomizer onUpdated={() => void reload()} />
 
       {error && (
         <p role="alert" className="rounded-2xl bg-red-500/10 p-4 text-sm text-red-300">

@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.10.1: Perbaikan pembacaan sertifikat APK pada updater Android agar tidak salah menolak pembaruan in-place, penyelarasan UI Cek Redaman, filter Online/Offline ONT, dan redirect ke tab Pengaturan jika update ditunda.",
+    releaseNotes: "v3.11.0: Tema terang (Light Mode) modern, bottom bar Liquid Glass mengambang dengan konten tembus ke bawah, icon profil di beranda, aksi Edit/Tambah WAN & SSID + Reboot ONU, serta dukungan kustomisasi icon aplikasi dari Console NOC.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));

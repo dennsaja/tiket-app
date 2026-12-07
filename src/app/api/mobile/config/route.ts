@@ -17,11 +17,16 @@ export async function GET(req: NextRequest) {
     if (!["noc", "owner", "admin", "agent"].includes(actor.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
     const { published } = await readMobileConsole();
     const apk = await publishedApk();
+    const resolvedConfig = { ...defaultMobileConfig, ...(published?.config ?? {}) };
+    const brandIconUrl = resolvedConfig.customIconUpdatedAt
+      ? `/api/mobile/icon?v=${encodeURIComponent(resolvedConfig.customIconUpdatedAt)}`
+      : null;
     // Never expose a draft, publication history, or operator identity to devices.
     return NextResponse.json({ schemaVersion: 1, minAppVersionCode: 12, version: published?.version ?? 0,
       note: published?.note ?? "", publishedAt: published?.publishedAt ?? null,
       apk,
-      config: published?.config ?? defaultMobileConfig }, { headers });
+      brandIconUrl,
+      config: resolvedConfig }, { headers });
   } catch {
     // A failure must retain the device's last good configuration, not reset it.
     return NextResponse.json({ error: "Konfigurasi belum dapat dimuat." }, { status: 503, headers });

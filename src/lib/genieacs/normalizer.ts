@@ -395,6 +395,7 @@ function extractWan(doc: Record<string, unknown>): CpeWanInfo {
         ]);
         const uptimeSeconds = firstUptimeSeconds(pppObj, ["Uptime"]);
         interfaces.push({
+          path: `InternetGatewayDevice.WANDevice.${wanIdx}.WANConnectionDevice.${connIdx}.WANPPPConnection.${pppIdx}`,
           name,
           connectionType: isBridged ? "Bridge" : "PPPoE",
           status,
@@ -423,6 +424,7 @@ function extractWan(doc: Record<string, unknown>): CpeWanInfo {
         ]);
         const uptimeSeconds = firstUptimeSeconds(ipObj, ["Uptime"]);
         interfaces.push({
+          path: `InternetGatewayDevice.WANDevice.${wanIdx}.WANConnectionDevice.${connIdx}.WANIPConnection.${ipIdx}`,
           name,
           connectionType: isBridged ? "Bridge" : (firstString(ipObj, ["AddressingType"]) || "IPoE/DHCP"),
           status,
@@ -598,6 +600,7 @@ function extractSsids(doc: Record<string, unknown>): {
       if (!ssid && !enabled) continue;
       const band: "2.4GHz" | "5GHz" | "WiFi" = /5g/i.test(ssid || "") || idx > 1 ? "5GHz" : "2.4GHz";
       ssids.push({
+        path: `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${idx}`,
         index: idx,
         band,
         ssid: ssid || `SSID-${idx}`,

@@ -187,7 +187,8 @@ data class CpeWanInterfaceData(
     val ipv6: String?,
     val macAddress: String?,
     val vlanId: Int?,
-    val uptimeSeconds: Long?
+    val uptimeSeconds: Long?,
+    val path: String? = null
 )
 
 data class CpeWanData(
@@ -248,7 +249,9 @@ data class CpeDeviceData(
     val wan: CpeWanData,
     val ssids: List<CpeSsidData>,
     val connectedDevices: List<CpeConnectedHostData>,
-    val linkedTicket: CpeLinkedTicketData? = null
+    val linkedTicket: CpeLinkedTicketData? = null,
+    val ponMode: String? = null,
+    val activeDevicesCount: Int? = null
 )
 
 data class CpeConnectionState(
@@ -269,6 +272,13 @@ data class CpeLookupPayload(
 
 data class CpeRefreshPayload(
     val refreshed: Boolean,
+    val message: String,
+    val device: CpeDeviceData?
+)
+
+data class CpeActionPayload(
+    val executed: Boolean,
+    val queued: Boolean,
     val message: String,
     val device: CpeDeviceData?
 )

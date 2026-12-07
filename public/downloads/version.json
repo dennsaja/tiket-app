@@ -1,14 +1,14 @@
 {
-  "versionCode": 23,
-  "versionName": "3.10.1",
+  "versionCode": 24,
+  "versionName": "3.11.0",
   "minSupportedVersion": 1,
   "downloadUrl": "/downloads/helpdesk-teknisi.apk",
-  "updatedAt": "2026-12-06T15:13:37.079Z",
-  "sha256": "ce10ee5d8d11389b3d9639e99eaf5298b6aad4071d84385347352d42ee1f0205",
-  "fileSizeBytes": 6217912,
-  "androidSourceSha256": "31fc42529130d59cddef26a4b7adfe8c248daceb80b226337244233aa0425ec2",
+  "updatedAt": "2026-12-07T10:14:21.903Z",
+  "sha256": "ed792a369994d43c8f45f24dd9fe5b65fb7d3912cde226b5d70480f3c4032168",
+  "fileSizeBytes": 6236035,
+  "androidSourceSha256": "f7add792e2a1a0da0cb008d90786eb495f3b16e60679f865104abf8455e632f2",
   "apiOrigin": "https://helpdesk.infinityteknik.net",
   "frontendOrigin": "https://helpdesk.infinityteknik.net",
   "cdnOrigin": "https://helpdesk.infinityteknik.net",
-  "releaseNotes": "v3.10.1: Perbaikan pembacaan sertifikat APK pada updater Android agar tidak salah menolak pembaruan in-place, penyelarasan UI Cek Redaman, filter Online/Offline ONT, dan redirect ke tab Pengaturan jika update ditunda."
+  "releaseNotes": "v3.11.0: Tema terang (Light Mode) modern, bottom bar Liquid Glass mengambang dengan konten tembus ke bawah, icon profil di beranda, aksi Edit/Tambah WAN & SSID + Reboot ONU, serta dukungan kustomisasi icon aplikasi dari Console NOC."
 }

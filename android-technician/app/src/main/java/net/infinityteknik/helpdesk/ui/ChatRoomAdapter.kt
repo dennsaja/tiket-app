@@ -23,7 +23,7 @@ class ChatRoomAdapter(private val open: (ChatRoom) -> Unit) : ListAdapter<ChatRo
         private val context=root.context
         private fun dp(v:Int)=HelpdeskTheme.dp(context,v)
         private val row=LinearLayout(context).apply { gravity=Gravity.CENTER_VERTICAL }
-        private val avatar=HelpdeskTheme.text(context,"#",24f,HelpdeskTheme.text,true).apply { gravity=Gravity.CENTER; background=HelpdeskTheme.shape(context,HelpdeskTheme.blue,18,android.graphics.Color.TRANSPARENT) }
+        private val avatar=HelpdeskTheme.text(context,"#",24f,android.graphics.Color.WHITE,true).apply { gravity=Gravity.CENTER; background=HelpdeskTheme.shape(context,HelpdeskTheme.blue,18,android.graphics.Color.TRANSPARENT) }
         private val title=HelpdeskTheme.text(context,"",14f,bold=true).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }
         private val number=HelpdeskTheme.text(context,"",10f,HelpdeskTheme.muted)
         private val preview=HelpdeskTheme.text(context,"",12f,HelpdeskTheme.muted).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }
@@ -45,7 +45,7 @@ class ChatRoomAdapter(private val open: (ChatRoom) -> Unit) : ListAdapter<ChatRo
             val session=SessionManager(context)
             val unread=room.lastMessageId!=null && room.lastAuthorId!=session.userId && session.seenRoomMessage(room.ticketId)!=room.lastMessageId
             dot.visibility=if(unread) View.VISIBLE else View.INVISIBLE
-            title.setTextColor(if(unread) HelpdeskTheme.text else android.graphics.Color.rgb(208,208,216))
+            title.setTextColor(if(unread) HelpdeskTheme.text else HelpdeskTheme.text)
             time.text=TicketAdapter.parseIsoDate(room.updatedAt)?.let { SimpleDateFormat("dd MMM",Locale("id","ID")).apply { timeZone=TimeZone.getTimeZone("Asia/Jakarta") }.format(it) }.orEmpty()
             root.setOnClickListener { open(room) }
         }

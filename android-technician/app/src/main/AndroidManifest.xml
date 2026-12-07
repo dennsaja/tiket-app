@@ -34,12 +34,73 @@
         <activity
             android:name=".ui.SplashActivity"
             android:exported="true"
-            android:theme="@style/Theme.HelpDesk.Splash">
+            android:theme="@style/Theme.HelpDesk.Splash" />
+
+        <activity-alias
+            android:name=".LauncherDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_brand_mark"
+            android:roundIcon="@drawable/ic_brand_mark"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.SplashActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherEmerald"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_brand_mark_emerald"
+            android:roundIcon="@drawable/ic_brand_mark_emerald"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnyx"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_brand_mark_onyx"
+            android:roundIcon="@drawable/ic_brand_mark_onyx"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherSunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_brand_mark_sunset"
+            android:roundIcon="@drawable/ic_brand_mark_sunset"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMono"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_brand_mark_mono"
+            android:roundIcon="@drawable/ic_brand_mark_mono"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".ui.LoginActivity"

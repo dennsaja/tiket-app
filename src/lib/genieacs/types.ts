@@ -14,6 +14,7 @@ export interface CpeOpticalInfo {
 }
 
 export interface CpeWanInterface {
+  path?: string;
   name: string;
   connectionType: string;
   status: string;
@@ -40,6 +41,7 @@ export interface CpeWanInfo {
 }
 
 export interface CpeSsidInfo {
+  path?: string;
   index: number;
   band: "2.4GHz" | "5GHz" | "WiFi";
   ssid: string;

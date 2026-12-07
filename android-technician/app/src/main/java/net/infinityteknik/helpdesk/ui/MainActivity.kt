@@ -67,6 +67,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var syncBanner: TextView
     private lateinit var notificationCount: TextView
     private lateinit var heading: TextView
+    private lateinit var headerBrandMark: ImageView
+    private lateinit var headerAvatar: AvatarView
     private lateinit var ticketBadge: TextView
     private lateinit var apkBadge: TextView
     private lateinit var navigation: LinearLayout
@@ -102,6 +104,7 @@ class MainActivity : AppCompatActivity() {
         if (::accountName.isInitialized) {
             accountName.text = session.userName; accountEmail.text = session.userEmail
             accountAvatar.bind(session.userName.orEmpty(), session.userAvatar)
+            if (::headerAvatar.isInitialized) headerAvatar.bind(session.userName.orEmpty(), session.userAvatar)
             greeting.text = "Halo, " + (session.userName ?: "Tim").substringBefore(" ") + "."
         }
     }
@@ -193,6 +196,12 @@ class MainActivity : AppCompatActivity() {
         syncBanner = findViewById(R.id.tvSyncBanner)
         notificationCount = findViewById(R.id.tvNotificationCount)
         heading = findViewById(R.id.tvWorkspaceTitle)
+        headerBrandMark = findViewById(R.id.ivBrandMark)
+        headerAvatar = AvatarView(this).apply { bind(session.userName.orEmpty(), session.userAvatar) }
+        findViewById<FrameLayout>(R.id.headerProfileContainer)?.apply {
+            addView(headerAvatar, FrameLayout.LayoutParams(-1, -1))
+            setOnClickListener { profileLauncher.launch(Intent(this@MainActivity, ProfileActivity::class.java)) }
+        }
         navigation = findViewById(R.id.bottomNavigation)
         findViewById<ImageButton>(R.id.btnNotifications).setOnClickListener { showNotifications() }
         swipe.setColorSchemeColors(HelpdeskTheme.blue)
@@ -228,7 +237,12 @@ class MainActivity : AppCompatActivity() {
     private fun column(padding: Int = 0) = HelpdeskTheme.column(this, padding)
     private fun gap(parent: LinearLayout, value: Int = 16) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(value))) }
     private fun addScreen(screen: View) { screens.add(screen); pages.addView(screen, FrameLayout.LayoutParams(-1, -1)) }
-    private fun scroll(content: LinearLayout) = ScrollView(this).apply { isFillViewport = true; clipToPadding = false; addView(content) }
+    private fun scroll(content: LinearLayout) = ScrollView(this).apply {
+        isFillViewport = true
+        clipToPadding = false
+        setPadding(0, 0, 0, dp(100))
+        addView(content)
+    }
     private fun panel(padding: Int = 20) = column(padding).apply { background = HelpdeskTheme.shape(this@MainActivity) }
     private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun button(parent: LinearLayout, title: String, primary: Boolean = false, action: () -> Unit) {
@@ -243,17 +257,17 @@ class MainActivity : AppCompatActivity() {
         gap(root, 6)
         homeSubtitle = label(mobileConfiguration.homeSubtitle, 13f, HelpdeskTheme.muted)
         root.addView(homeSubtitle)
-        gap(root, 10)
-        root.addView(label(SimpleDateFormat("EEEE, dd MMMM", Locale("id", "ID")).apply { timeZone = TimeZone.getTimeZone("Asia/Jakarta") }.format(Date()), 11f, Color.rgb(156,174,255)))
-        gap(root, 24)
+        gap(root, 8)
+        root.addView(label(SimpleDateFormat("EEEE, dd MMMM", Locale("id", "ID")).apply { timeZone = TimeZone.getTimeZone("Asia/Jakarta") }.format(Date()), 11.5f, HelpdeskTheme.blue, true))
+        gap(root, 20)
         activeTaskCard = ActiveTaskCard(this).apply {
             onOpenTicket = { openTicket(it, if (it.status == "in_progress") 2 else 0) }
             onViewWorkingTickets = { ticketFilter = "working"; selectTab(1); renderTickets() }
         }
         root.addView(activeTaskCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
         announcement = panel(18)
-        announcement.background = HelpdeskTheme.shape(this, Color.rgb(23, 30, 56), 22, Color.rgb(49, 67, 113))
-        announcementTitle = label("Informasi tim", 15f, Color.rgb(172, 189, 255), true)
+        announcement.background = HelpdeskTheme.shape(this, Color.rgb(239, 246, 255), 22, Color.rgb(191, 219, 254))
+        announcementTitle = label("Informasi tim", 15f, Color.rgb(30, 64, 175), true)
         announcementBody = label("", 13f, HelpdeskTheme.text)
         announcement.addView(announcementTitle); gap(announcement, 6); announcement.addView(announcementBody)
         root.addView(announcement, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
@@ -264,14 +278,19 @@ class MainActivity : AppCompatActivity() {
                 val index = r * 2 + c
                 val featured = index == 0
                 val card = panel(17)
-                card.background = HelpdeskTheme.shape(this, if (featured) Color.rgb(250, 250, 250) else HelpdeskTheme.surface)
-                card.minimumHeight = dp(128)
-                val foreground = if (featured) Color.rgb(24, 24, 27) else HelpdeskTheme.text
+                card.background = HelpdeskTheme.shape(
+                    this,
+                    if (featured) HelpdeskTheme.blue else HelpdeskTheme.surface,
+                    22,
+                    if (featured) Color.TRANSPARENT else HelpdeskTheme.border
+                )
+                card.minimumHeight = dp(126)
+                val foreground = if (featured) Color.WHITE else HelpdeskTheme.text
                 card.addView(label(titles[index] + "  ↗", 12f, foreground, true))
                 gap(card, 20)
                 val number = label("—", 34f, foreground, true)
                 card.addView(number); statValues.add(number)
-                card.addView(label(listOf("Seluruh tiket penugasan", "Sedang ditangani", "Perlu perhatian", "Selesai & ditutup")[index], 10f, if (featured) Color.rgb(112, 112, 123) else HelpdeskTheme.muted))
+                card.addView(label(listOf("Seluruh tiket penugasan", "Sedang ditangani", "Perlu perhatian", "Selesai & ditutup")[index], 10f, if (featured) Color.rgb(219, 234, 254) else HelpdeskTheme.muted))
                 card.isClickable = true; card.isFocusable = true; card.contentDescription = titles[index]
                 card.setOnClickListener {
                     ticketFilter = when (index) { 1 -> "working"; 2 -> "overdue"; 3 -> "done"; else -> "all" }
@@ -302,7 +321,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(gps); gap(root, 24)
         val titleRow = row()
         titleRow.addView(label("Tiket terbaru", 18f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
-        titleRow.addView(label("Lihat semua ↗", 12f, Color.rgb(156,174,255)).apply {
+        titleRow.addView(label("Lihat semua ↗", 12f, HelpdeskTheme.blue, true).apply {
             setPadding(dp(8), dp(14), 0, dp(14))
             setOnClickListener { ticketFilter = "active"; selectTab(1); renderTickets() }
             isFocusable = true
@@ -349,7 +368,12 @@ class MainActivity : AppCompatActivity() {
         ticketEmpty = label("Belum ada tiket yang cocok.", 13f, HelpdeskTheme.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(32), 0, dp(24)) }
         root.addView(ticketEmpty)
         ticketsAdapter = TicketAdapter(this, { openTicket(it, if (it.status == "in_progress") 2 else 0, it.status in setOf("open", "assigned", "reopened")) }, { openTicket(it) }, { openTicket(it, 1) })
-        ticketList = RecyclerView(this).apply { layoutManager = LinearLayoutManager(this@MainActivity); adapter = ticketsAdapter; clipToPadding = false }
+        ticketList = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = ticketsAdapter
+            clipToPadding = false
+            setPadding(0, 0, 0, dp(92))
+        }
         root.addView(ticketList, LinearLayout.LayoutParams(-1, 0, 1f))
         addScreen(root)
     }
@@ -370,7 +394,12 @@ class MainActivity : AppCompatActivity() {
         }; root.addView(search,LinearLayout.LayoutParams(-1,dp(52))); gap(root,18)
         roomAdapter = ChatRoomAdapter { room -> startActivity(Intent(this,TeamChatActivity::class.java)
             .putExtra("ticket_id",room.ticketId).putExtra("ticket_number",room.ticketNumber).putExtra("title",room.title)) }
-        roomList = RecyclerView(this).apply { layoutManager=LinearLayoutManager(this@MainActivity); adapter=roomAdapter; clipToPadding=false }
+        roomList = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = roomAdapter
+            clipToPadding = false
+            setPadding(0, 0, 0, dp(92))
+        }
         roomEmpty = label("",14f,HelpdeskTheme.muted).apply { gravity=Gravity.CENTER; setPadding(dp(18),dp(28),dp(18),dp(28)) }
         root.addView(roomEmpty); root.addView(roomList,LinearLayout.LayoutParams(-1,0,1f)); addScreen(root)
     }
@@ -412,6 +441,11 @@ class MainActivity : AppCompatActivity() {
             onSearchRequested = { q, mode -> runCpeLookup(q, mode) }
             onOltSearchRequested = { q, forceRefresh -> runOltLookup(q, forceRefresh) }
             onRefreshDeviceRequested = { deviceId -> refreshCpeDevice(deviceId) }
+            onRebootRequested = { dev -> confirmRebootOnu(dev) }
+            onEditWanRequested = { dev, iface -> showWanDialog(dev, iface) }
+            onAddWanRequested = { dev -> showWanDialog(dev, null, isAdd = true) }
+            onEditSsidRequested = { dev, ssid -> showSsidDialog(dev, ssid) }
+            onAddSsidRequested = { dev -> showSsidDialog(dev, null) }
             onOpenLinkedTicket = { linked ->
                 val cached = allTickets.firstOrNull { it.id == linked.id }
                 if (cached != null) openTicket(cached)
@@ -422,6 +456,218 @@ class MainActivity : AppCompatActivity() {
             }
         }
         addScreen(cpeView)
+    }
+
+    private fun confirmRebootOnu(dev: CpeDeviceData) {
+        val labelName = dev.wan.pppoeUsername ?: dev.serialNumber ?: dev.deviceId
+        AlertDialog.Builder(this)
+            .setTitle("Reboot ONU / ONT?")
+            .setMessage("Kirim perintah restart jarak jauh ke $labelName? Koneksi pelanggan akan terputus ±1–2 menit.")
+            .setPositiveButton("Reboot Sekarang") { _, _ ->
+                runCpeAction(dev.deviceId, "reboot")
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showWanDialog(dev: CpeDeviceData, iface: CpeWanInterfaceData?, isAdd: Boolean = false) {
+        val box = column(18)
+        val modes = listOf("PPPoE", "IPoE", "Bridge")
+        val existingMode = iface?.connectionType.orEmpty()
+        var chosenMode = when {
+            isAdd -> "PPPoE"
+            existingMode.contains("bridge", ignoreCase = true) -> "Bridge"
+            existingMode.contains("pppoe", ignoreCase = true) -> "PPPoE"
+            else -> "IPoE"
+        }
+
+        val modeRow = row()
+        val modeButtons = linkedMapOf<String, TextView>()
+        val etUser = EditText(this).apply {
+            hint = "Username PPPoE (misal: budi@infinity)"
+            textSize = 13f
+            setText(if (isAdd) "" else (iface?.pppoeUsername ?: dev.wan.pppoeUsername ?: ""))
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        val etPass = EditText(this).apply {
+            hint = if (isAdd) "Password PPPoE" else "Password baru (kosongkan jika tetap)"
+            textSize = 13f
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        fun syncModeUi() {
+            modeButtons.forEach { (m, tv) ->
+                val active = m == chosenMode
+                tv.background = HelpdeskTheme.shape(this, if (active) HelpdeskTheme.blue else HelpdeskTheme.canvas, 10, if (active) HelpdeskTheme.blue else HelpdeskTheme.border)
+                tv.setTextColor(if (active) Color.WHITE else HelpdeskTheme.text)
+            }
+            val pppVisible = if (chosenMode == "PPPoE") View.VISIBLE else View.GONE
+            etUser.visibility = pppVisible
+            etPass.visibility = pppVisible
+        }
+        modes.forEach { m ->
+            val tv = label(m, 12f, bold = true).apply {
+                gravity = Gravity.CENTER
+                minHeight = dp(38)
+                setOnClickListener { chosenMode = m; syncModeUi() }
+            }
+            modeButtons[m] = tv
+            modeRow.addView(tv, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
+        }
+        box.addView(label("Mode Koneksi", 11.5f, HelpdeskTheme.muted, true)); gap(box, 6)
+        box.addView(modeRow); gap(box, 10)
+        box.addView(etUser); gap(box, 8)
+        box.addView(etPass); gap(box, 8)
+
+        val etVlan = EditText(this).apply {
+            hint = "VLAN ID (opsional, 1–4094)"
+            textSize = 13f
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(if (isAdd) "" else (iface?.vlanId?.toString() ?: ""))
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        val cbEnable = CheckBox(this).apply { text = "Interface Aktif (Enable)"; isChecked = true; setTextColor(HelpdeskTheme.text) }
+        val cbNat = CheckBox(this).apply { text = "Aktifkan NAT"; isChecked = true; setTextColor(HelpdeskTheme.text) }
+        box.addView(etVlan); gap(box, 8)
+        box.addView(cbEnable); box.addView(cbNat)
+        syncModeUi()
+
+        AlertDialog.Builder(this)
+            .setTitle(if (isAdd) "Tambah Interface WAN Baru" else "Edit Parameter WAN")
+            .setView(scroll(box).apply { setPadding(0, 0, 0, 0) })
+            .setPositiveButton(if (isAdd) "Tambah WAN" else "Simpan WAN") { _, _ ->
+                val payload = org.json.JSONObject().apply {
+                    if (!isAdd && !iface?.path.isNullOrBlank()) put("interfacePath", iface!!.path)
+                    put("wanMode", chosenMode)
+                    if (chosenMode == "PPPoE") {
+                        val u = etUser.text.toString().trim()
+                        if (isAdd && u.isEmpty()) { toast("Username PPPoE wajib diisi"); return@setPositiveButton }
+                        if (u.isNotEmpty()) put("pppoeUsername", u)
+                        val p = etPass.text.toString().trim()
+                        if (p.isNotEmpty()) put("pppoePassword", p)
+                    }
+                    etVlan.text.toString().trim().toIntOrNull()?.takeIf { it in 1..4094 }?.let { put("vlanId", it) }
+                    put("enabled", cbEnable.isChecked)
+                    if (chosenMode != "Bridge") put("natEnabled", cbNat.isChecked)
+                }
+                runCpeAction(dev.deviceId, if (isAdd) "add_wan" else "edit_wan", payload)
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showSsidDialog(dev: CpeDeviceData, existing: CpeSsidData?) {
+        val isAdd = existing == null
+        val box = column(18)
+        val etName = EditText(this).apply {
+            hint = "Nama SSID WiFi"
+            textSize = 13f
+            setText(existing?.ssid ?: "")
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        val etPass = EditText(this).apply {
+            hint = if (isAdd) "Password WiFi (min. 8 karakter)" else "Password WiFi baru (kosongkan jika tetap)"
+            textSize = 13f
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        val etChannel = EditText(this).apply {
+            hint = "Channel (Auto, 1, 6, 11, 149)"
+            textSize = 13f
+            val rawCh = existing?.channel?.let { Regex("\\d+").find(it)?.value }
+            setText(if (existing?.channel != null && !existing.channel.contains("auto", true) && rawCh != null) rawCh else "Auto")
+            setTextColor(HelpdeskTheme.text)
+            setHintTextColor(HelpdeskTheme.muted)
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.canvas, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+        }
+        var selectedBand = if (existing?.band == "5GHz") "5GHz" else "2.4GHz"
+        val cbEnable = CheckBox(this).apply { text = "SSID Aktif (Broadcast)"; isChecked = existing?.enabled ?: true; setTextColor(HelpdeskTheme.text) }
+
+        box.addView(label("Nama SSID", 11.5f, HelpdeskTheme.muted, true)); gap(box, 6)
+        box.addView(etName); gap(box, 8)
+        box.addView(etPass); gap(box, 8)
+        box.addView(etChannel); gap(box, 8)
+        if (isAdd) {
+            val bandRow = row()
+            val bandViews = linkedMapOf<String, TextView>()
+            fun syncBand() {
+                bandViews.forEach { (b, tv) ->
+                    val act = b == selectedBand
+                    tv.background = HelpdeskTheme.shape(this, if (act) HelpdeskTheme.blue else HelpdeskTheme.canvas, 10, if (act) HelpdeskTheme.blue else HelpdeskTheme.border)
+                    tv.setTextColor(if (act) Color.WHITE else HelpdeskTheme.text)
+                }
+            }
+            listOf("2.4GHz", "5GHz").forEach { b ->
+                val tv = label(b, 12f, bold = true).apply {
+                    gravity = Gravity.CENTER; minHeight = dp(38)
+                    setOnClickListener { selectedBand = b; syncBand() }
+                }
+                bandViews[b] = tv
+                bandRow.addView(tv, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
+            }
+            syncBand()
+            box.addView(label("Band Prioritas", 11.5f, HelpdeskTheme.muted, true)); gap(box, 6)
+            box.addView(bandRow); gap(box, 8)
+        }
+        box.addView(cbEnable)
+
+        AlertDialog.Builder(this)
+            .setTitle(if (isAdd) "Tambah / Aktifkan SSID Baru" else "Edit SSID (Slot ${existing!!.index})")
+            .setView(scroll(box).apply { setPadding(0, 0, 0, 0) })
+            .setPositiveButton(if (isAdd) "Tambah SSID" else "Simpan SSID") { _, _ ->
+                val ssidStr = etName.text.toString().trim()
+                if (ssidStr.isEmpty()) { toast("Nama SSID wajib diisi"); return@setPositiveButton }
+                val pw = etPass.text.toString().trim()
+                if (pw.isNotEmpty() && pw.length < 8) { toast("Password WiFi minimal 8 karakter"); return@setPositiveButton }
+                val payload = org.json.JSONObject().apply {
+                    if (!isAdd) put("ssidIndex", existing!!.index)
+                    put("ssid", ssidStr)
+                    if (pw.isNotEmpty()) put("wlanPassword", pw)
+                    put("enabled", cbEnable.isChecked)
+                    put("band", selectedBand)
+                    put("channel", etChannel.text.toString().trim().ifEmpty { "Auto" })
+                }
+                runCpeAction(dev.deviceId, if (isAdd) "add_ssid" else "edit_ssid", payload)
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun runCpeAction(deviceId: String, action: String, payload: org.json.JSONObject = org.json.JSONObject()) {
+        val token = session.token ?: return
+        if (!OfflineSyncManager.isOnline(this)) { toast("Perangkat sedang offline."); return }
+        cpeView.setRefreshingDevice(deviceId)
+        lifecycleScope.launch {
+            ApiClient.executeCpeAction(session.serverUrl, token, deviceId, action, payload)
+                .onSuccess { result ->
+                    result.device?.let { cpeView.updateSingleDevice(it) } ?: cpeView.setRefreshingDevice(null)
+                    toast(result.message)
+                }
+                .onFailure {
+                    cpeView.setRefreshingDevice(null)
+                    toast(it.message ?: "Gagal mengirim perintah ke ONT")
+                }
+        }
     }
 
     private fun runCpeLookup(query: String, mode: String) {
@@ -508,7 +754,7 @@ class MainActivity : AppCompatActivity() {
         identity.addView(accountAvatar,LinearLayout.LayoutParams(dp(58),dp(58))); gap(identity,16)
         accountName=label(session.userName ?: "Tim",22f,bold=true); identity.addView(accountName)
         accountEmail=label(session.userEmail.orEmpty(),13f,HelpdeskTheme.muted); identity.addView(accountEmail); gap(identity,10)
-        identity.addView(label(ProfileActivity.roleLabel(session.userRole)+" · v" + packageManager.getPackageInfo(packageName, 0).versionName, 11f, Color.rgb(156, 174, 255)))
+        identity.addView(label(ProfileActivity.roleLabel(session.userRole)+" · v" + packageManager.getPackageInfo(packageName, 0).versionName, 11f, HelpdeskTheme.blue, true))
         gap(identity,18); button(identity,"Edit profil  ↗") { profileLauncher.launch(Intent(this,ProfileActivity::class.java)) }
         root.addView(identity); gap(root)
         val tracking = panel()
@@ -602,10 +848,15 @@ class MainActivity : AppCompatActivity() {
         screens.forEachIndexed { i, screen -> screen.visibility = if (i == activeTab) View.VISIBLE else View.GONE }
         for (i in 0 until TAB_COUNT) {
             val active = i == activeTab
-            navigation.getChildAt(i).background = HelpdeskTheme.shape(this, if (active) HelpdeskTheme.blue else Color.TRANSPARENT, 22, Color.TRANSPARENT)
+            navigation.getChildAt(i).background = HelpdeskTheme.shape(
+                this,
+                if (active) Color.argb(34, 37, 99, 235) else Color.TRANSPARENT,
+                22,
+                if (active) Color.argb(56, 37, 99, 235) else Color.TRANSPARENT
+            )
             navigation.getChildAt(i).isSelected = active
-            navIcons[i].setColorFilter(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
-            navLabels[i].setTextColor(if (active) HelpdeskTheme.text else HelpdeskTheme.muted)
+            navIcons[i].setColorFilter(if (active) HelpdeskTheme.blue else HelpdeskTheme.muted)
+            navLabels[i].setTextColor(if (active) HelpdeskTheme.blue else HelpdeskTheme.muted)
         }
         heading.text = listOf("HelpDesk", "Daftar tiket", "Cek redaman", "Chat tim", "Peta lapangan", "Pengaturan & Akun")[activeTab]
         swipe.isEnabled = activeTab != TAB_MAP
@@ -645,7 +896,7 @@ class MainActivity : AppCompatActivity() {
         if (recent.isEmpty()) homeRecent.addView(label(if (hasData) "Tidak ada tiket aktif. Semua sudah tertangani." else "Tiket akan tampil setelah data berhasil dimuat.", 13f, HelpdeskTheme.muted))
         recent.forEach { ticket ->
             val card = panel(17)
-            card.addView(label("#" + ticket.ticketNumber + "  ·  " + NotificationHelper.formatStatusName(ticket.status), 10f, Color.rgb(156, 174, 255))); gap(card, 8)
+            card.addView(label("#" + ticket.ticketNumber + "  ·  " + NotificationHelper.formatStatusName(ticket.status), 10f, HelpdeskTheme.blue, true)); gap(card, 8)
             card.addView(label(ticket.title, 14f, bold = true)); gap(card, 5)
             card.addView(label(ticket.reporterName ?: "Pelanggan", 11f, HelpdeskTheme.muted))
             card.isClickable = true; card.isFocusable = true; card.setOnClickListener { openTicket(ticket) }
@@ -910,6 +1161,71 @@ class MainActivity : AppCompatActivity() {
         activityPanel.visibility = if (mobileConfiguration.showActivityChart) View.VISIBLE else View.GONE
         configurationStatus.text = if (mobileConfiguration.version == 0L) "Pengaturan bawaan · diperbarui otomatis saat online."
             else "Konfigurasi v${mobileConfiguration.version} aktif · tersimpan untuk penggunaan offline."
+        applyLauncherIconPreset(mobileConfiguration.appIconPreset)
+        applyBrandIcon(mobileConfiguration.brandIconUrl, mobileConfiguration.appIconPreset)
+    }
+
+    private fun applyLauncherIconPreset(preset: String) {
+        val allowed = mapOf(
+            "default" to "net.infinityteknik.helpdesk.LauncherDefault",
+            "emerald" to "net.infinityteknik.helpdesk.LauncherEmerald",
+            "onyx" to "net.infinityteknik.helpdesk.LauncherOnyx",
+            "sunset" to "net.infinityteknik.helpdesk.LauncherSunset",
+            "mono" to "net.infinityteknik.helpdesk.LauncherMono"
+        )
+        val chosen = if (preset in allowed) preset else "default"
+        val prev = preferences.getString("active_launcher_icon_preset", "default")
+        if (prev == chosen) return
+        runCatching {
+            allowed.forEach { (key, className) ->
+                val state = if (key == chosen) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                } else {
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                }
+                packageManager.setComponentEnabledSetting(
+                    android.content.ComponentName(packageName, className),
+                    state,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            preferences.edit().putString("active_launcher_icon_preset", chosen).apply()
+        }
+    }
+
+    private fun applyBrandIcon(brandIconUrl: String?, preset: String) {
+        if (!::headerBrandMark.isInitialized) return
+        val fallbackRes = when (preset) {
+            "emerald" -> R.drawable.ic_brand_mark_emerald
+            "onyx" -> R.drawable.ic_brand_mark_onyx
+            "sunset" -> R.drawable.ic_brand_mark_sunset
+            "mono" -> R.drawable.ic_brand_mark_mono
+            else -> R.drawable.ic_brand_mark
+        }
+        if (brandIconUrl.isNullOrBlank()) {
+            headerBrandMark.setImageResource(fallbackRes)
+            return
+        }
+        lifecycleScope.launch {
+            val bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val base = java.net.URL(session.serverUrl)
+                    val target = java.net.URL(base, brandIconUrl)
+                    if (target.protocol != "https" || target.host != base.host) return@runCatching null
+                    target.openConnection().apply { connectTimeout = 6000; readTimeout = 6000 }.getInputStream().use { input ->
+                        val bytes = input.readBytes()
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    }
+                }.getOrNull()
+            }
+            if (bitmap != null) {
+                headerBrandMark.setImageBitmap(bitmap)
+                headerBrandMark.background = HelpdeskTheme.shape(this@MainActivity, Color.TRANSPARENT, 10, Color.TRANSPARENT)
+                headerBrandMark.clipToOutline = true
+            } else {
+                headerBrandMark.setImageResource(fallbackRes)
+            }
+        }
     }
 
     private fun refreshMobileConfiguration(manual: Boolean = false, force: Boolean = false) {
@@ -1002,10 +1318,10 @@ class MainActivity : AppCompatActivity() {
         val release = pendingApkRelease
         val pendingCode = release?.optLong("versionCode") ?: 0L
         if (release != null && pendingCode > configurationAppVersion) {
-            apkUpdateCard.background = HelpdeskTheme.shape(this, Color.rgb(23, 30, 56), 22, HelpdeskTheme.webBlue)
+            apkUpdateCard.background = HelpdeskTheme.shape(this, Color.rgb(239, 246, 255), 22, HelpdeskTheme.blue)
             val nextVer = release.optString("versionName").take(24)
             apkUpdateStatusTitle.text = "Update Aplikasi Tersedia (v$nextVer)"
-            apkUpdateStatusTitle.setTextColor(Color.rgb(172, 189, 255))
+            apkUpdateStatusTitle.setTextColor(Color.rgb(30, 64, 175))
             val notes = release.optString("releaseNotes").take(240).ifBlank { "Pembaruan fitur & perbaikan terbaru siap dipasang tanpa menghapus data." }
             apkUpdateStatusDesc.text = "Terpasang: v$installedName (Build $configurationAppVersion)\n$notes"
             apkInstallNowButton.visibility = View.VISIBLE

@@ -112,7 +112,7 @@ class TicketAdapter(
                 ticket.status in setOf("resolved", "closed") -> HelpdeskTheme.green
                 ticket.status in setOf("pending", "waiting_for_user", "waiting_for_third_party") -> HelpdeskTheme.amber
                 ticket.status == "cancelled" -> HelpdeskTheme.red
-                else -> android.graphics.Color.rgb(156, 174, 255)
+                else -> HelpdeskTheme.blue
             })
             title.text = ticket.title
             customer.text = ticket.reporterName ?: "Pelanggan"

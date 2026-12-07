@@ -34,6 +34,9 @@ import {
   Router,
   Ticket as TicketIcon,
   Network,
+  Power,
+  Plus,
+  Pencil,
 } from "lucide-react";
 import { OltSnmpPanel } from "./olt-snmp-panel";
 import toast from "react-hot-toast";
@@ -99,6 +102,28 @@ function CpeDiagnosticsContent() {
   const [genieHasPass, setGenieHasPass] = React.useState(false);
   const [testingConn, setTestingConn] = React.useState(false);
   const [savingConn, setSavingConn] = React.useState(false);
+
+  // ONT Action state: Reboot, Edit/Add WAN, Edit/Add SSID
+  const [actionBusy, setActionBusy] = React.useState(false);
+  const [rebootConfirmOpen, setRebootConfirmOpen] = React.useState(false);
+  const [wanModalOpen, setWanModalOpen] = React.useState(false);
+  const [wanActionMode, setWanActionMode] = React.useState<"edit_wan" | "add_wan">("edit_wan");
+  const [wanPath, setWanPath] = React.useState("");
+  const [wanType, setWanType] = React.useState<"PPPoE" | "IPoE" | "Bridge">("PPPoE");
+  const [wanUser, setWanUser] = React.useState("");
+  const [wanPass, setWanPass] = React.useState("");
+  const [wanVlan, setWanVlan] = React.useState("");
+  const [wanEnabled, setWanEnabled] = React.useState(true);
+  const [wanNat, setWanNat] = React.useState(true);
+
+  const [ssidModalOpen, setSsidModalOpen] = React.useState(false);
+  const [ssidActionMode, setSsidActionMode] = React.useState<"edit_ssid" | "add_ssid">("edit_ssid");
+  const [ssidSlot, setSsidSlot] = React.useState("1");
+  const [ssidName, setSsidName] = React.useState("");
+  const [ssidPass, setSsidPass] = React.useState("");
+  const [ssidEnabled, setSsidEnabled] = React.useState(true);
+  const [ssidBand, setSsidBand] = React.useState<"2.4GHz" | "5GHz">("2.4GHz");
+  const [ssidChannel, setSsidChannel] = React.useState("Auto");
 
   const searchInputId = React.useId();
 
@@ -241,6 +266,99 @@ function CpeDiagnosticsContent() {
     if (!text) return;
     navigator.clipboard?.writeText(text);
     toast.success(`${labelName} disalin`);
+  };
+
+  const openEditWanModal = (iface?: {
+    path?: string;
+    connectionType?: string;
+    pppoeUsername?: string | null;
+    vlanId?: number | null;
+    status?: string;
+  }) => {
+    setWanActionMode("edit_wan");
+    setWanPath(iface?.path || "");
+    const t = iface?.connectionType || "";
+    setWanType(/bridge/i.test(t) ? "Bridge" : /pppoe/i.test(t) ? "PPPoE" : "IPoE");
+    setWanUser(iface?.pppoeUsername || selectedDevice?.wan.pppoeUsername || "");
+    setWanPass("");
+    setWanVlan(iface?.vlanId ? String(iface.vlanId) : "");
+    setWanEnabled(true);
+    setWanNat(true);
+    setWanModalOpen(true);
+  };
+
+  const openAddWanModal = () => {
+    setWanActionMode("add_wan");
+    setWanPath("");
+    setWanType("PPPoE");
+    setWanUser("");
+    setWanPass("");
+    setWanVlan("");
+    setWanEnabled(true);
+    setWanNat(true);
+    setWanModalOpen(true);
+  };
+
+  const openEditSsidModal = (wlan: {
+    index: number;
+    ssid: string;
+    enabled: boolean;
+    band: "2.4GHz" | "5GHz" | "WiFi";
+    channel: string | null;
+  }) => {
+    setSsidActionMode("edit_ssid");
+    setSsidSlot(String(wlan.index));
+    setSsidName(wlan.ssid);
+    setSsidPass("");
+    setSsidEnabled(wlan.enabled);
+    setSsidBand(wlan.band === "5GHz" ? "5GHz" : "2.4GHz");
+    const rawCh = wlan.channel?.match(/\d+/)?.[0];
+    setSsidChannel(wlan.channel && !/auto/i.test(wlan.channel) && rawCh ? rawCh : "Auto");
+    setSsidModalOpen(true);
+  };
+
+  const openAddSsidModal = () => {
+    setSsidActionMode("add_ssid");
+    setSsidSlot("");
+    setSsidName("");
+    setSsidPass("");
+    setSsidEnabled(true);
+    setSsidBand("2.4GHz");
+    setSsidChannel("Auto");
+    setSsidModalOpen(true);
+  };
+
+  const runCpeAction = async (
+    action: "reboot" | "edit_wan" | "add_wan" | "edit_ssid" | "add_ssid",
+    payload: Record<string, unknown> = {}
+  ) => {
+    if (!selectedDevice) return false;
+    setActionBusy(true);
+    try {
+      const res = await apiFetch("/api/diagnostics/cpe/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deviceId: selectedDevice.deviceId,
+          action,
+          payload,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menjalankan perintah ke ONT");
+      if (data.device) {
+        setDevices((prev) =>
+          prev.map((d) => (d.deviceId === data.device.deviceId ? data.device : d))
+        );
+      }
+      toast.success(data.message || "Perintah berhasil dikirim ke ONT");
+      return true;
+    } catch (err: any) {
+      toast.error(err.message || "Gagal mengirim perintah ONT");
+      return false;
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const filteredDevices = React.useMemo(() => {
@@ -721,6 +839,16 @@ function CpeDiagnosticsContent() {
                   >
                     Refresh Live ONT
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={actionBusy}
+                    onClick={() => setRebootConfirmOpen(true)}
+                    leftIcon={<Power className="h-3.5 w-3.5" />}
+                  >
+                    Reboot ONU
+                  </Button>
                 </div>
               </div>
 
@@ -904,6 +1032,37 @@ function CpeDiagnosticsContent() {
                 hidden={activeSection !== "wan"}
               >
                 <div className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        Konfigurasi WAN &amp; PPPoE ONT
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Edit akun PPPoE/VLAN atau buat interface WAN baru via TR-069.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {selectedDevice.wan.interfaces.length === 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEditWanModal()}
+                          leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                        >
+                          Edit WAN
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={openAddWanModal}
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      >
+                        Tambah WAN
+                      </Button>
+                    </div>
+                  </div>
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="rounded-lg border border-zinc-200 p-3.5 dark:border-zinc-800 flex items-center justify-between">
                       <div>
@@ -991,6 +1150,7 @@ function CpeDiagnosticsContent() {
                             <th className="px-3 py-2.5 font-semibold text-zinc-600 dark:text-zinc-300">IPv4</th>
                             <th className="px-3 py-2.5 font-semibold text-zinc-600 dark:text-zinc-300">VLAN</th>
                             <th className="px-3 py-2.5 font-semibold text-zinc-600 dark:text-zinc-300">Status</th>
+                            <th className="px-3 py-2.5 font-semibold text-zinc-600 dark:text-zinc-300 text-right">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -1019,6 +1179,16 @@ function CpeDiagnosticsContent() {
                                   {iface.status}
                                 </Badge>
                               </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditWanModal(iface)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  Edit
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -1034,7 +1204,25 @@ function CpeDiagnosticsContent() {
                 aria-labelledby="cpe-tab-ssid"
                 hidden={activeSection !== "ssid"}
               >
-                <div className="p-5">
+                <div className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        Pengaturan WiFi &amp; SSID Pelanggan
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Ubah nama SSID / kata sandi WiFi atau aktifkan slot SSID tambahan.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={openAddSsidModal}
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
+                      Tambah SSID
+                    </Button>
+                  </div>
                   {selectedDevice.ssids.length === 0 ? (
                     <p className="py-8 text-center text-xs text-zinc-500">
                       Data SSID / WLAN belum dilaporkan oleh perangkat ini. Klik &ldquo;Refresh Live ONT&rdquo; untuk menarik parameter terbaru.
@@ -1060,6 +1248,14 @@ function CpeDiagnosticsContent() {
                               <Badge variant={wlan.enabled ? "success" : "default"} className="text-[10px]">
                                 {wlan.enabled ? "Aktif" : "Nonaktif"}
                               </Badge>
+                              <button
+                                type="button"
+                                onClick={() => openEditSsidModal(wlan)}
+                                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
                             </div>
                           </div>
 
@@ -1309,6 +1505,267 @@ function CpeDiagnosticsContent() {
                 Simpan Koneksi
               </Button>
             </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Konfirmasi Reboot ONU */}
+      <Modal
+        open={rebootConfirmOpen}
+        onOpenChange={setRebootConfirmOpen}
+        title="Konfirmasi Reboot ONU / ONT"
+        description={
+          selectedDevice
+            ? `Kirim perintah restart jarak jauh ke perangkat ${selectedDevice.wan.pppoeUsername || selectedDevice.serialNumber || selectedDevice.deviceId}. Koneksi pelanggan akan terputus ±1–2 menit.`
+            : undefined
+        }
+      >
+        <div className="flex justify-end gap-2 pt-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={actionBusy}
+            onClick={() => setRebootConfirmOpen(false)}
+          >
+            Batal
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            isLoading={actionBusy}
+            leftIcon={<Power className="h-3.5 w-3.5" />}
+            onClick={async () => {
+              const ok = await runCpeAction("reboot");
+              if (ok) setRebootConfirmOpen(false);
+            }}
+          >
+            Ya, Reboot ONU Sekarang
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Modal: Edit / Tambah WAN */}
+      <Modal
+        open={wanModalOpen}
+        onOpenChange={setWanModalOpen}
+        title={wanActionMode === "edit_wan" ? "Edit Parameter WAN ONT" : "Tambah Interface WAN Baru"}
+        description="Perubahan dikirim ke ONT melalui GenieACS TR-069 (setParameterValues / addObject)."
+      >
+        <form
+          className="space-y-3.5 pt-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const vlanNum = wanVlan.trim() ? Number(wanVlan.trim()) : null;
+            const ok = await runCpeAction(wanActionMode, {
+              ...(wanPath ? { interfacePath: wanPath } : {}),
+              wanMode: wanType,
+              ...(wanType === "PPPoE"
+                ? {
+                    pppoeUsername: wanUser.trim(),
+                    ...(wanPass.trim() ? { pppoePassword: wanPass.trim() } : {}),
+                  }
+                : {}),
+              ...(vlanNum && Number.isFinite(vlanNum) ? { vlanId: vlanNum } : {}),
+              enabled: wanEnabled,
+              natEnabled: wanNat,
+            });
+            if (ok) setWanModalOpen(false);
+          }}
+        >
+          <div className="grid grid-cols-3 gap-2">
+            {(["PPPoE", "IPoE", "Bridge"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setWanType(m)}
+                className={cn(
+                  "rounded-lg border py-2 text-xs font-semibold transition-colors",
+                  wanType === m
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          {wanType === "PPPoE" && (
+            <>
+              <Input
+                label="Username PPPoE"
+                required={wanActionMode === "add_wan"}
+                placeholder="contoh: budi@infinity"
+                value={wanUser}
+                onChange={(e) => setWanUser(e.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+              />
+              <Input
+                label={
+                  wanActionMode === "edit_wan"
+                    ? "Password PPPoE Baru (Opsional — kosongkan jika tidak diubah)"
+                    : "Password PPPoE"
+                }
+                type="password"
+                placeholder="••••••••"
+                value={wanPass}
+                onChange={(e) => setWanPass(e.target.value)}
+              />
+            </>
+          )}
+
+          <Input
+            label="VLAN ID (Opsional, 1–4094)"
+            type="number"
+            min={1}
+            max={4094}
+            placeholder="Contoh: 100"
+            value={wanVlan}
+            onChange={(e) => setWanVlan(e.target.value)}
+          />
+
+          <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={wanEnabled}
+                onChange={(e) => setWanEnabled(e.target.checked)}
+                className="h-4 w-4 accent-blue-600"
+              />
+              Interface Aktif (Enable)
+            </label>
+            {wanType !== "Bridge" && (
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wanNat}
+                  onChange={(e) => setWanNat(e.target.checked)}
+                  className="h-4 w-4 accent-blue-600"
+                />
+                Aktifkan NAT
+              </label>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setWanModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" size="sm" isLoading={actionBusy}>
+              {wanActionMode === "edit_wan" ? "Simpan Perubahan WAN" : "Tambah Interface WAN"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Edit / Tambah SSID */}
+      <Modal
+        open={ssidModalOpen}
+        onOpenChange={setSsidModalOpen}
+        title={ssidActionMode === "edit_ssid" ? `Edit SSID (Slot ${ssidSlot})` : "Tambah / Aktifkan SSID Baru"}
+        description="Ubah nama WiFi, sandi (WPA PreSharedKey), band, dan channel ONT pelanggan."
+      >
+        <form
+          className="space-y-3.5 pt-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const slotNum = ssidSlot.trim() ? Number(ssidSlot.trim()) : undefined;
+            const ok = await runCpeAction(ssidActionMode, {
+              ...(slotNum && Number.isFinite(slotNum) ? { ssidIndex: slotNum } : {}),
+              ssid: ssidName.trim(),
+              ...(ssidPass.trim() ? { wlanPassword: ssidPass.trim() } : {}),
+              enabled: ssidEnabled,
+              band: ssidBand,
+              channel: ssidChannel.trim() || "Auto",
+            });
+            if (ok) setSsidModalOpen(false);
+          }}
+        >
+          <Input
+            label="Nama SSID WiFi"
+            required
+            maxLength={32}
+            placeholder="Contoh: Infinity_Pelanggan"
+            value={ssidName}
+            onChange={(e) => setSsidName(e.target.value)}
+          />
+          <Input
+            label={
+              ssidActionMode === "edit_ssid"
+                ? "Password WiFi Baru (Min. 8 karakter, kosongkan jika tetap)"
+                : "Password WiFi (Min. 8 karakter)"
+            }
+            type="text"
+            minLength={ssidPass.trim() ? 8 : undefined}
+            maxLength={63}
+            placeholder="Minimal 8 karakter"
+            value={ssidPass}
+            onChange={(e) => setSsidPass(e.target.value)}
+            autoCorrect="off"
+            autoCapitalize="none"
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            {ssidActionMode === "add_ssid" ? (
+              <div>
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Band Prioritas</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(["2.4GHz", "5GHz"] as const).map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => setSsidBand(b)}
+                      className={cn(
+                        "rounded-lg border py-2 text-xs font-semibold",
+                        ssidBand === b
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-zinc-200 dark:border-zinc-800"
+                      )}
+                    >
+                      {b}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <Input
+                label="Slot WLAN Index (1–8)"
+                type="number"
+                min={1}
+                max={8}
+                value={ssidSlot}
+                onChange={(e) => setSsidSlot(e.target.value)}
+              />
+            )}
+
+            <Input
+              label="Channel (Auto atau angka)"
+              placeholder="Auto, 1, 6, 11, 149"
+              value={ssidChannel}
+              onChange={(e) => setSsidChannel(e.target.value)}
+            />
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ssidEnabled}
+              onChange={(e) => setSsidEnabled(e.target.checked)}
+              className="h-4 w-4 accent-blue-600"
+            />
+            SSID Aktif (Broadcast)
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSsidModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" size="sm" isLoading={actionBusy}>
+              {ssidActionMode === "edit_ssid" ? "Simpan SSID" : "Tambah & Aktifkan SSID"}
+            </Button>
           </div>
         </form>
       </Modal>

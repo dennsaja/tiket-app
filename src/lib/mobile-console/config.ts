@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const appIconPresetEnum = z.enum(["default", "emerald", "onyx", "sunset", "mono"]);
+export type AppIconPreset = z.infer<typeof appIconPresetEnum>;
+
 export const mobileConfigSchema = z.object({
   homeSubtitle: z.string().trim().min(1).max(140),
   announcementTitle: z.string().trim().max(80),
@@ -8,6 +11,8 @@ export const mobileConfigSchema = z.object({
   recentTicketLimit: z.number().int().min(1).max(8),
   refreshIntervalSeconds: z.number().int().min(15).max(120),
   gpsIntervalMinutes: z.number().int().min(1).max(60).default(5),
+  appIconPreset: appIconPresetEnum.default("default"),
+  customIconUpdatedAt: z.string().max(64).default(""),
 }).strict();
 
 export type MobileConfig = z.infer<typeof mobileConfigSchema>;
@@ -16,6 +21,8 @@ export const defaultMobileConfig: MobileConfig = {
   announcementTitle: "", announcementBody: "", showActivityChart: true,
   recentTicketLimit: 3, refreshIntervalSeconds: 15,
   gpsIntervalMinutes: 5,
+  appIconPreset: "default",
+  customIconUpdatedAt: "",
 };
 export interface MobileRelease {
   version: number;

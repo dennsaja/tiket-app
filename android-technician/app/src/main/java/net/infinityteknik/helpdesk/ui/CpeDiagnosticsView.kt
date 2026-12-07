@@ -22,6 +22,11 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     var onOltSearchRequested: ((query: String, forceRefresh: Boolean) -> Unit)? = null
     var onRefreshDeviceRequested: ((deviceId: String) -> Unit)? = null
     var onOpenLinkedTicket: ((ticket: CpeLinkedTicketData) -> Unit)? = null
+    var onRebootRequested: ((device: CpeDeviceData) -> Unit)? = null
+    var onEditWanRequested: ((device: CpeDeviceData, iface: CpeWanInterfaceData?) -> Unit)? = null
+    var onAddWanRequested: ((device: CpeDeviceData) -> Unit)? = null
+    var onEditSsidRequested: ((device: CpeDeviceData, ssid: CpeSsidData) -> Unit)? = null
+    var onAddSsidRequested: ((device: CpeDeviceData) -> Unit)? = null
 
     private val root: LinearLayout
     private val statusPill: TextView
@@ -49,6 +54,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     init {
         isFillViewport = true
         clipToPadding = false
+        setPadding(0, 0, 0, dp(96))
         root = HelpdeskTheme.column(context, 16)
 
         // Header aligned with Web /diagnostics
@@ -643,7 +649,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 val devCard = HelpdeskTheme.column(context, 12).apply {
                     background = HelpdeskTheme.shape(
                         context,
-                        if (active) Color.rgb(22, 34, 68) else HelpdeskTheme.webCard,
+                        if (active) Color.rgb(239, 246, 255) else HelpdeskTheme.webCard,
                         12,
                         if (active) HelpdeskTheme.webBlue else HelpdeskTheme.webBorder
                     )
@@ -733,6 +739,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         val hwSubtitle = listOfNotNull(
             selected.manufacturer,
             selected.model,
+            selected.ponMode?.let { "Mode: $it" },
             selected.serialNumber?.let { "SN: $it" }
         ).joinToString(" · ").ifBlank { selected.deviceId }
         hero.addView(HelpdeskTheme.text(context, hwSubtitle, 11.5f, HelpdeskTheme.webMuted))
@@ -740,7 +747,10 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
 
         // 2x2 Key KPI Summary Tiles (matching Web's 4 KPI tiles)
         val ssidNames = selected.ssids.filter { it.enabled }.joinToString(", ") { it.ssid }.ifBlank { "—" }
-        val activeHostCount = selected.connectedDevices.count { it.active }
+        val activeHostCount = maxOf(
+            selected.connectedDevices.count { it.active },
+            selected.activeDevicesCount ?: 0
+        )
         val rxTileVal = selected.optical.rxPowerDbm?.let { "$it dBm" } ?: "—"
         addMetricGrid(
             hero,
@@ -754,13 +764,36 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         gap(hero, 12)
 
         val isRefreshingThis = refreshingDeviceId == selected.deviceId
+        val actionBtnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val refreshBtn = webButton(
-            if (isRefreshingThis) "Menyinkronkan ONT..." else "Refresh Live ONT",
+            if (isRefreshingThis) "Sinkronkan..." else "Refresh Live ONT",
             primary = false
         ) {
             if (!isRefreshingThis) onRefreshDeviceRequested?.invoke(selected.deviceId)
         }.apply { isEnabled = !isRefreshingThis }
-        hero.addView(refreshBtn, LinearLayout.LayoutParams(-1, dp(42)))
+        val rebootBtn = MaterialButton(context).apply {
+            text = "Reboot ONU"
+            textSize = 12.5f
+            letterSpacing = 0f
+            isAllCaps = false
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            minHeight = dp(42)
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dp(10)
+            setTextColor(HelpdeskTheme.webRed)
+            backgroundTintList = ColorStateList.valueOf(HelpdeskTheme.webRedBg)
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(HelpdeskTheme.webRedBorder)
+            setOnClickListener { onRebootRequested?.invoke(selected) }
+            HelpdeskTheme.interactive(this)
+        }
+        actionBtnRow.addView(refreshBtn, LinearLayout.LayoutParams(0, dp(42), 1.3f))
+        actionBtnRow.addView(rebootBtn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(8) })
+        hero.addView(actionBtnRow)
 
         val snOrPppoe = selected.serialNumber ?: selected.wan.pppoeUsername
         if (!snOrPppoe.isNullOrBlank()) {
@@ -902,6 +935,23 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         addKeyValueRow(container, "DNS Server", dev.wan.dnsServers ?: "—", mono = true)
         addKeyValueRow(container, "Uptime Sesi WAN", formatDuration(dev.wan.uptimeSeconds), mono = true)
 
+        gap(container, 10)
+        val wanActionRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val addWanBtn = webButton("+ Tambah WAN", primary = true) {
+            onAddWanRequested?.invoke(dev)
+        }
+        wanActionRow.addView(addWanBtn, LinearLayout.LayoutParams(0, dp(40), 1f))
+        if (dev.wan.interfaces.isEmpty()) {
+            val editPrimaryBtn = webButton("Edit WAN", primary = false) {
+                onEditWanRequested?.invoke(dev, null)
+            }
+            wanActionRow.addView(editPrimaryBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(8) })
+        }
+        container.addView(wanActionRow)
+
         if (dev.wan.interfaces.isNotEmpty()) {
             gap(container, 10)
             container.addView(HelpdeskTheme.text(context, "Daftar Interface WAN (${dev.wan.interfaces.size})", 11.5f, HelpdeskTheme.webMuted, true))
@@ -910,7 +960,25 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 val sub = HelpdeskTheme.column(context, 10).apply {
                     background = HelpdeskTheme.shape(context, HelpdeskTheme.webTile, 10, HelpdeskTheme.webBorder)
                 }
-                sub.addView(HelpdeskTheme.text(context, "${iface.name} · ${iface.connectionType} · ${iface.status}", 12f, bold = true))
+                val topRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                topRow.addView(
+                    HelpdeskTheme.text(context, "${iface.name} · ${iface.connectionType} · ${iface.status}", 12f, bold = true),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+                val editIfaceChip = HelpdeskTheme.pillBadge(
+                    context,
+                    "Edit",
+                    HelpdeskTheme.webBlueText,
+                    Color.rgb(239, 246, 255),
+                    Color.rgb(191, 219, 254)
+                ).apply {
+                    setOnClickListener { onEditWanRequested?.invoke(dev, iface) }
+                }
+                topRow.addView(editIfaceChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+                sub.addView(topRow)
                 val detail = listOfNotNull(
                     iface.pppoeUsername?.let { "User: $it" },
                     iface.ipv4?.let { "IP: $it" },
@@ -923,6 +991,12 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
     }
 
     private fun renderSsidBody(container: LinearLayout, dev: CpeDeviceData) {
+        val addSsidBtn = webButton("+ Tambah / Aktifkan SSID", primary = true) {
+            onAddSsidRequested?.invoke(dev)
+        }
+        container.addView(addSsidBtn, LinearLayout.LayoutParams(-1, dp(40)))
+        gap(container, 10)
+
         if (dev.ssids.isEmpty()) {
             container.addView(
                 HelpdeskTheme.text(
@@ -954,6 +1028,18 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                     if (wlan.enabled) HelpdeskTheme.webGreenBg else HelpdeskTheme.webCard,
                     if (wlan.enabled) HelpdeskTheme.webGreenBorder else HelpdeskTheme.webBorder
                 )
+            )
+            top.addView(
+                HelpdeskTheme.pillBadge(
+                    context,
+                    "Edit",
+                    HelpdeskTheme.webBlueText,
+                    Color.rgb(239, 246, 255),
+                    Color.rgb(191, 219, 254)
+                ).apply {
+                    setOnClickListener { onEditSsidRequested?.invoke(dev, wlan) }
+                },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }
             )
             box.addView(top)
             gap(box, 6)
@@ -1032,7 +1118,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         val payload = latestOltPayload
         if (payload == null || !payload.configured) {
             val infoBox = webPanel(16).apply {
-                background = HelpdeskTheme.shape(context, Color.rgb(17, 25, 48), 14, Color.rgb(37, 99, 235))
+                background = HelpdeskTheme.shape(context, Color.rgb(239, 246, 255), 14, Color.rgb(191, 219, 254))
             }
             infoBox.addView(
                 HelpdeskTheme.text(

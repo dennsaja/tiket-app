@@ -10,35 +10,36 @@ import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 
 object HelpdeskTheme {
-    val canvas = Color.rgb(12, 12, 15)
-    val surface = Color.rgb(23, 23, 28)
-    val border = Color.rgb(41, 41, 47)
-    val text = Color.rgb(246, 246, 248)
-    val muted = Color.rgb(147, 147, 159)
-    val blue = Color.rgb(69, 99, 255)
-    val green = Color.rgb(107, 223, 167)
-    val amber = Color.rgb(255, 178, 118)
-    val red = Color.rgb(255, 154, 165)
+    // Clean Light Mode palette
+    val canvas = Color.rgb(244, 246, 250)      // #F4F6FA
+    val surface = Color.WHITE                  // #FFFFFF
+    val border = Color.rgb(226, 232, 240)      // #E2E8F0
+    val text = Color.rgb(15, 23, 42)           // #0F172A
+    val muted = Color.rgb(100, 116, 139)       // #64748B
+    val blue = Color.rgb(37, 99, 235)          // #2563EB
+    val green = Color.rgb(5, 150, 105)         // #059669
+    val amber = Color.rgb(217, 119, 6)         // #D97706
+    val red = Color.rgb(220, 38, 38)           // #DC2626
 
-    // Web diagnostics palette parity (Tailwind zinc/blue/emerald/amber/red dark theme)
-    val webCard = Color.rgb(9, 9, 12)
-    val webTile = Color.rgb(24, 24, 27)
-    val webBorder = Color.rgb(39, 39, 42)
+    // Web Light Mode parity tokens (for Redaman / Diagnostik & clean cards)
+    val webCard = Color.WHITE
+    val webTile = Color.rgb(248, 250, 252)     // #F8FAFC
+    val webBorder = Color.rgb(226, 232, 240)   // #E2E8F0
     val webBlue = Color.rgb(37, 99, 235)
-    val webBlueText = Color.rgb(96, 165, 250)
-    val webGreen = Color.rgb(52, 211, 153)
-    val webGreenBg = Color.rgb(12, 34, 27)
-    val webGreenBorder = Color.rgb(22, 101, 74)
-    val webAmber = Color.rgb(251, 191, 36)
-    val webAmberBg = Color.rgb(42, 30, 12)
-    val webAmberBorder = Color.rgb(120, 79, 18)
-    val webRed = Color.rgb(248, 113, 113)
-    val webRedBg = Color.rgb(44, 18, 22)
-    val webRedBorder = Color.rgb(127, 29, 29)
-    val webMuted = Color.rgb(161, 161, 170)
+    val webBlueText = Color.rgb(37, 99, 235)
+    val webGreen = Color.rgb(5, 150, 105)
+    val webGreenBg = Color.rgb(236, 253, 245)
+    val webGreenBorder = Color.rgb(167, 243, 208)
+    val webAmber = Color.rgb(217, 119, 6)
+    val webAmberBg = Color.rgb(255, 251, 235)
+    val webAmberBorder = Color.rgb(253, 230, 138)
+    val webRed = Color.rgb(220, 38, 38)
+    val webRedBg = Color.rgb(254, 242, 242)
+    val webRedBorder = Color.rgb(254, 202, 202)
+    val webMuted = Color.rgb(100, 116, 139)
 
     fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
-    fun shape(context: Context, fill: Int = surface, radius: Int = 24, stroke: Int = border) = GradientDrawable().apply {
+    fun shape(context: Context, fill: Int = surface, radius: Int = 22, stroke: Int = border) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(context, radius).toFloat()
         if (stroke != Color.TRANSPARENT) setStroke(dp(context, 1), stroke)
@@ -82,11 +83,12 @@ object HelpdeskTheme {
         textSize = 13f
         letterSpacing = 0f
         isAllCaps = false
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         minHeight = dp(context, 48)
         insetTop = 0
         insetBottom = 0
         cornerRadius = dp(context, 14)
-        setTextColor(HelpdeskTheme.text)
+        setTextColor(if (primary) Color.WHITE else HelpdeskTheme.text)
         backgroundTintList = ColorStateList.valueOf(if (primary) blue else surface)
         strokeWidth = if (primary) 0 else dp(context, 1)
         strokeColor = ColorStateList.valueOf(border)

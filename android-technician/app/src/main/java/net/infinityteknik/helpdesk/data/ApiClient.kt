@@ -818,7 +818,8 @@ object ApiClient {
                 ipv6 = item.optNullableString("ipv6"),
                 macAddress = item.optNullableString("macAddress"),
                 vlanId = item.optNullableInt("vlanId"),
-                uptimeSeconds = item.optNullableLong("uptimeSeconds")
+                uptimeSeconds = item.optNullableLong("uptimeSeconds"),
+                path = item.optNullableString("path")
             )
         }
         val wan = CpeWanData(
@@ -879,7 +880,9 @@ object ApiClient {
             wan = wan,
             ssids = ssids,
             connectedDevices = hosts,
-            linkedTicket = linked
+            linkedTicket = linked,
+            ponMode = o.optNullableString("ponMode"),
+            activeDevicesCount = o.optNullableInt("activeDevicesCount")
         )
     }
 
@@ -944,6 +947,33 @@ object ApiClient {
             CpeRefreshPayload(
                 refreshed = res.optBoolean("refreshed", false),
                 message = res.optString("message", "Data perangkat diperbarui"),
+                device = res.optJSONObject("device")?.let { parseCpeDevice(it) }
+            )
+        }
+    }
+
+    suspend fun executeCpeAction(
+        serverUrl: String,
+        token: String,
+        deviceId: String,
+        action: String,
+        payload: JSONObject = JSONObject()
+    ): Result<CpeActionPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = JSONObject()
+                .put("deviceId", deviceId)
+                .put("action", action)
+                .put("payload", payload)
+            val request = Request.Builder()
+                .url("$serverUrl/api/diagnostics/cpe/action")
+                .addHeader("Authorization", "Bearer $token")
+                .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            val res = JSONObject(jsonResponse(request))
+            CpeActionPayload(
+                executed = res.optBoolean("executed", false),
+                queued = res.optBoolean("queued", false),
+                message = res.optString("message", "Perintah berhasil dikirim ke ONT"),
                 device = res.optJSONObject("device")?.let { parseCpeDevice(it) }
             )
         }

@@ -12,11 +12,13 @@ data class MobileConfiguration(
     val recentTicketLimit: Int = 3,
     val refreshIntervalSeconds: Int = 15,
     val gpsIntervalMinutes: Int = 5,
-    val releaseNote: String = ""
+    val releaseNote: String = "",
+    val appIconPreset: String = "default",
+    val brandIconUrl: String? = null
 ) {
     companion object {
         fun parse(raw: String, appVersion: Long): MobileConfiguration {
-            require(raw.length <= 8192) { "Konfigurasi terlalu besar" }
+            require(raw.length <= 16384) { "Konfigurasi terlalu besar" }
             val envelope = JSONObject(raw)
             require(envelope.getInt("schemaVersion") == 1) { "Format konfigurasi belum didukung" }
             require(envelope.getLong("minAppVersionCode") <= appVersion) { "Konfigurasi memerlukan APK lebih baru" }
@@ -29,9 +31,23 @@ data class MobileConfiguration(
             val recent = data.getInt("recentTicketLimit")
             val refresh = data.getInt("refreshIntervalSeconds")
             val gpsInterval = data.optInt("gpsIntervalMinutes", 5).coerceIn(1, 60)
+            val iconPreset = data.optString("appIconPreset", "default").trim().ifBlank { "default" }
+            val brandIcon = if (envelope.isNull("brandIconUrl")) null else envelope.optString("brandIconUrl").trim().ifBlank { null }
             require(subtitle.length in 1..140 && title.length <= 80 && body.length <= 600)
             require(recent in 1..8 && refresh in 15..120)
-            return MobileConfiguration(version, subtitle, title, body, data.getBoolean("showActivityChart"), recent, refresh, gpsInterval, envelope.optString("note").take(240))
+            return MobileConfiguration(
+                version,
+                subtitle,
+                title,
+                body,
+                data.getBoolean("showActivityChart"),
+                recent,
+                refresh,
+                gpsInterval,
+                envelope.optString("note").take(240),
+                iconPreset,
+                brandIcon
+            )
         }
     }
 }
