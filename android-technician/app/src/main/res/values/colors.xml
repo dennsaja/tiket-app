@@ -1,23 +1,25 @@
 <resources>
-    <color name="primary">#2563EB</color>
-    <color name="primary_dark">#1D4ED8</color>
-    <color name="primary_light">#EFF6FF</color>
-    <color name="accent">#2563EB</color>
+    <color name="primary">#ED0226</color>
+    <color name="primary_dark">#C80220</color>
+    <color name="primary_light">#FFF1F3</color>
+    <color name="navy">#001A41</color>
+    <color name="accent">#ED0226</color>
     <color name="background">#F4F6FA</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_subtle">#EEF2F7</color>
-    <color name="card_border">#E2E8F0</color>
+    <color name="surface_subtle">#F5F7FB</color>
+    <color name="card_border">#E4E9F2</color>
+    <color name="divider_dashed">#D8E0EC</color>
     <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#334155</color>
     <color name="text_muted">#64748B</color>
     <color name="status_green">#059669</color>
     <color name="status_green_bg">#ECFDF5</color>
-    <color name="status_blue">#2563EB</color>
-    <color name="status_blue_bg">#EFF6FF</color>
+    <color name="status_blue">#1E3A8A</color>
+    <color name="status_blue_bg">#E9EEFF</color>
     <color name="status_amber">#D97706</color>
     <color name="status_amber_bg">#FFFBEB</color>
-    <color name="status_red">#DC2626</color>
-    <color name="status_red_bg">#FEF2F2</color>
+    <color name="status_red">#ED0226</color>
+    <color name="status_red_bg">#FFF1F3</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#0F172A</color>
 </resources>

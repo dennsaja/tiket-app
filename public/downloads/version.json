@@ -1,14 +1,14 @@
 {
-  "versionCode": 24,
-  "versionName": "3.11.0",
+  "versionCode": 25,
+  "versionName": "3.12.0",
   "minSupportedVersion": 1,
   "downloadUrl": "/downloads/helpdesk-teknisi.apk",
-  "updatedAt": "2026-12-07T10:14:21.903Z",
-  "sha256": "ed792a369994d43c8f45f24dd9fe5b65fb7d3912cde226b5d70480f3c4032168",
-  "fileSizeBytes": 6236035,
-  "androidSourceSha256": "f7add792e2a1a0da0cb008d90786eb495f3b16e60679f865104abf8455e632f2",
+  "updatedAt": "2026-12-09T07:57:16.987Z",
+  "sha256": "b877355ddc900ca6a7170ec95b1597107896be3ab01fdc83a1e3d434332a3151",
+  "fileSizeBytes": 6237152,
+  "androidSourceSha256": "5373777b2504ac3195d287638e62e201de8ec91e86336f29df5ba827f2fc8b15",
   "apiOrigin": "https://helpdesk.infinityteknik.net",
   "frontendOrigin": "https://helpdesk.infinityteknik.net",
   "cdnOrigin": "https://helpdesk.infinityteknik.net",
-  "releaseNotes": "v3.11.0: Tema terang (Light Mode) modern, bottom bar Liquid Glass mengambang dengan konten tembus ke bawah, icon profil di beranda, aksi Edit/Tambah WAN & SSID + Reboot ONU, serta dukungan kustomisasi icon aplikasi dari Console NOC."
+  "releaseNotes": "v3.12.0: Pembaruan tampilan Android bernuansa Crimson & Deep Navy modern dengan kartu Dark Obsidian Hero, tombol full-pill, pemisah dashed divider, dan konsistensi kontras tinggi di seluruh tab."
 }

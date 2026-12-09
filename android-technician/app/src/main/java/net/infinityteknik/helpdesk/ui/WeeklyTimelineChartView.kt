@@ -39,7 +39,7 @@ class WeeklyTimelineChartView @JvmOverloads constructor(context: Context, attrs:
         for (i in 0..6) {
             val x = left + step * (i + .5f)
             val h = if (counts[i] == 0) 2 * density else (bottom - top) * counts[i] / max
-            paint.shader = LinearGradient(0f, bottom - h, 0f, bottom, Color.rgb(131,154,255), HelpdeskTheme.blue, Shader.TileMode.CLAMP)
+            paint.shader = LinearGradient(0f, bottom - h, 0f, bottom, Color.rgb(255, 118, 134), HelpdeskTheme.crimson, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(x - barWidth / 2, bottom - h, x + barWidth / 2, bottom, 8 * density, 8 * density, paint)
             paint.shader = null
             paint.textAlign = Paint.Align.CENTER

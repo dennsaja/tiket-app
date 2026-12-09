@@ -23,12 +23,12 @@ class ChatRoomAdapter(private val open: (ChatRoom) -> Unit) : ListAdapter<ChatRo
         private val context=root.context
         private fun dp(v:Int)=HelpdeskTheme.dp(context,v)
         private val row=LinearLayout(context).apply { gravity=Gravity.CENTER_VERTICAL }
-        private val avatar=HelpdeskTheme.text(context,"#",24f,android.graphics.Color.WHITE,true).apply { gravity=Gravity.CENTER; background=HelpdeskTheme.shape(context,HelpdeskTheme.blue,18,android.graphics.Color.TRANSPARENT) }
+        private val avatar=HelpdeskTheme.text(context,"#",22f,HelpdeskTheme.crimson,true).apply { gravity=Gravity.CENTER; background=HelpdeskTheme.shape(context,HelpdeskTheme.crimsonSoft,99,HelpdeskTheme.crimsonBorder) }
         private val title=HelpdeskTheme.text(context,"",14f,bold=true).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }
         private val number=HelpdeskTheme.text(context,"",10f,HelpdeskTheme.muted)
         private val preview=HelpdeskTheme.text(context,"",12f,HelpdeskTheme.muted).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }
         private val time=HelpdeskTheme.text(context,"",10f,HelpdeskTheme.muted)
-        private val dot=HelpdeskTheme.text(context,"●",11f,HelpdeskTheme.blue)
+        private val dot=HelpdeskTheme.text(context,"●",11f,HelpdeskTheme.crimson)
         init {
             root.background=HelpdeskTheme.shape(context,radius=24)
             root.layoutParams=RecyclerView.LayoutParams(-1,-2).apply { bottomMargin=dp(12) }

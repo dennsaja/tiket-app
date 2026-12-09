@@ -17,7 +17,7 @@ class AvatarView(context: Context) : FrameLayout(context) {
     private val photo = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = GONE }
     private var request: Job? = null
     init {
-        background = HelpdeskTheme.shape(context, HelpdeskTheme.blue, 100, android.graphics.Color.TRANSPARENT)
+        background = HelpdeskTheme.shape(context, HelpdeskTheme.navy, 100, HelpdeskTheme.crimsonBorder)
         clipToOutline = true
         addView(initials, LayoutParams(-1, -1)); addView(photo, LayoutParams(-1, -1))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

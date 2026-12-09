@@ -249,80 +249,124 @@ class MainActivity : AppCompatActivity() {
         parent.addView(HelpdeskTheme.button(this, title, primary, action), LinearLayout.LayoutParams(-1, dp(48)))
     }
     private fun buildOverview() {
-        val root = column(20)
-        root.addView(label(when(session.userRole) { "owner" -> "OWNER WORKSPACE"; "admin" -> "ADMIN WORKSPACE"; "noc" -> "NOC WORKSPACE"; else -> "SUPPORT WORKSPACE" }, 10f, HelpdeskTheme.muted).apply { letterSpacing = .13f })
-        gap(root, 10)
-        greeting = label("Halo, " + (session.userName ?: "Tim").substringBefore(" ") + ".", 32f, bold = true)
+        val root = column(18)
+        val topMeta = row()
+        val wsBadge = HelpdeskTheme.pillBadge(
+            this,
+            when (session.userRole) { "owner" -> "OWNER WORKSPACE"; "admin" -> "ADMIN WORKSPACE"; "noc" -> "NOC WORKSPACE"; else -> "SUPPORT WORKSPACE" },
+            HelpdeskTheme.navy,
+            Color.WHITE,
+            HelpdeskTheme.border
+        ).apply { letterSpacing = .08f }
+        topMeta.addView(wsBadge)
+        topMeta.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        topMeta.addView(label(SimpleDateFormat("EEE, dd MMM", Locale("id", "ID")).apply { timeZone = TimeZone.getTimeZone("Asia/Jakarta") }.format(Date()), 11.5f, HelpdeskTheme.crimson, true))
+        root.addView(topMeta)
+        gap(root, 14)
+        greeting = label("Halo, " + (session.userName ?: "Tim").substringBefore(" ") + ".", 28f, HelpdeskTheme.navy, bold = true)
         root.addView(greeting)
-        gap(root, 6)
+        gap(root, 4)
         homeSubtitle = label(mobileConfiguration.homeSubtitle, 13f, HelpdeskTheme.muted)
         root.addView(homeSubtitle)
-        gap(root, 8)
-        root.addView(label(SimpleDateFormat("EEEE, dd MMMM", Locale("id", "ID")).apply { timeZone = TimeZone.getTimeZone("Asia/Jakarta") }.format(Date()), 11.5f, HelpdeskTheme.blue, true))
-        gap(root, 20)
+        gap(root, 18)
+
+        // Hero Obsidian Card + Floating Overlapping Metric Card (Reference #4)
+        val heroStack = column()
+        val darkHero = column(18).apply {
+            background = HelpdeskTheme.heroObsidian(this@MainActivity, 24)
+            setPadding(dp(20), dp(18), dp(20), dp(28))
+            isClickable = true; isFocusable = true; contentDescription = "Total tiket"
+            setOnClickListener { ticketFilter = "all"; selectTab(1); renderTickets() }
+            HelpdeskTheme.interactive(this)
+        }
+        val heroTop = row()
+        heroTop.addView(label("Total Tiket Penugasan", 12.5f, Color.argb(220, 255, 255, 255), true), LinearLayout.LayoutParams(0, -2, 1f))
+        heroTop.addView(label("Lihat Semua  ↗", 11f, Color.WHITE, true).apply {
+            background = HelpdeskTheme.shape(this@MainActivity, Color.argb(38, 255, 255, 255), 99, Color.argb(60, 255, 255, 255))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        })
+        darkHero.addView(heroTop)
+        gap(darkHero, 10)
+        val totalNumber = label("—", 34f, Color.WHITE, true)
+        statValues.add(totalNumber)
+        darkHero.addView(totalNumber)
+        darkHero.addView(label("Seluruh tiket penugasan aktif & riwayat", 11.5f, Color.argb(185, 255, 255, 255)))
+        heroStack.addView(darkHero)
+
+        val floatingStats = panel(14).apply {
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.surface, 22, HelpdeskTheme.border)
+            elevation = dp(4).toFloat()
+        }
+        val statRow = row()
+        val subTitles = listOf("Dalam Proses", "SLA Terlewat", "Tiket Selesai")
+        val subFilters = listOf("working", "overdue", "done")
+        val subColors = listOf(HelpdeskTheme.navy, HelpdeskTheme.crimson, HelpdeskTheme.green)
+        for (i in 0..2) {
+            val col = column().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                isClickable = true; isFocusable = true; contentDescription = subTitles[i]
+                setOnClickListener { ticketFilter = subFilters[i]; selectTab(1); renderTickets() }
+                HelpdeskTheme.interactive(this)
+            }
+            val valTv = label("—", 22f, subColors[i], true).apply { gravity = Gravity.CENTER }
+            statValues.add(valTv)
+            col.addView(valTv)
+            gap(col, 2)
+            col.addView(label(subTitles[i], 10.5f, HelpdeskTheme.muted, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+            statRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            if (i < 2) {
+                statRow.addView(View(this).apply { setBackgroundColor(HelpdeskTheme.dividerHairline) }, LinearLayout.LayoutParams(dp(1), dp(34)))
+            }
+        }
+        floatingStats.addView(statRow)
+        heroStack.addView(floatingStats, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(-16)
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        })
+        root.addView(heroStack, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+
         activeTaskCard = ActiveTaskCard(this).apply {
             onOpenTicket = { openTicket(it, if (it.status == "in_progress") 2 else 0) }
             onViewWorkingTickets = { ticketFilter = "working"; selectTab(1); renderTickets() }
         }
-        root.addView(activeTaskCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
-        announcement = panel(18)
-        announcement.background = HelpdeskTheme.shape(this, Color.rgb(239, 246, 255), 22, Color.rgb(191, 219, 254))
-        announcementTitle = label("Informasi tim", 15f, Color.rgb(30, 64, 175), true)
+        root.addView(activeTaskCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+
+        announcement = panel(16)
+        announcement.background = HelpdeskTheme.shape(this, HelpdeskTheme.surface, 22, HelpdeskTheme.crimsonBorder)
+        val annHeader = row()
+        annHeader.addView(HelpdeskTheme.pillBadge(this, "INFO TIM", Color.WHITE, HelpdeskTheme.crimson, Color.TRANSPARENT))
+        announcementTitle = label("Informasi tim", 14.5f, HelpdeskTheme.navy, true)
+        annHeader.addView(announcementTitle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
         announcementBody = label("", 13f, HelpdeskTheme.text)
-        announcement.addView(announcementTitle); gap(announcement, 6); announcement.addView(announcementBody)
-        root.addView(announcement, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
-        val titles = listOf("Total tiket", "Dalam proses", "SLA terlewat", "Tiket selesai")
-        for (r in 0..1) {
-            val grid = row()
-            for (c in 0..1) {
-                val index = r * 2 + c
-                val featured = index == 0
-                val card = panel(17)
-                card.background = HelpdeskTheme.shape(
-                    this,
-                    if (featured) HelpdeskTheme.blue else HelpdeskTheme.surface,
-                    22,
-                    if (featured) Color.TRANSPARENT else HelpdeskTheme.border
-                )
-                card.minimumHeight = dp(126)
-                val foreground = if (featured) Color.WHITE else HelpdeskTheme.text
-                card.addView(label(titles[index] + "  ↗", 12f, foreground, true))
-                gap(card, 20)
-                val number = label("—", 34f, foreground, true)
-                card.addView(number); statValues.add(number)
-                card.addView(label(listOf("Seluruh tiket penugasan", "Sedang ditangani", "Perlu perhatian", "Selesai & ditutup")[index], 10f, if (featured) Color.rgb(219, 234, 254) else HelpdeskTheme.muted))
-                card.isClickable = true; card.isFocusable = true; card.contentDescription = titles[index]
-                card.setOnClickListener {
-                    ticketFilter = when (index) { 1 -> "working"; 2 -> "overdue"; 3 -> "done"; else -> "all" }
-                    selectTab(1); renderTickets()
-                }
-                HelpdeskTheme.interactive(card)
-                grid.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply { if (c == 0) marginEnd = dp(6) else marginStart = dp(6) })
-            }
-            root.addView(grid); gap(root, 12)
-        }
-        gap(root, 4)
-        val activity = panel()
+        announcement.addView(annHeader); gap(announcement, 8); announcement.addView(announcementBody)
+        root.addView(announcement, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+
+        val activity = panel(18)
         activityPanel = activity
-        activity.addView(label("Aktivitas tiket", 17f, bold = true))
+        activity.addView(label("Aktivitas tiket", 16.5f, HelpdeskTheme.navy, bold = true))
         activity.addView(label("Tiket masuk · 7 hari terakhir · WIB", 11f, HelpdeskTheme.muted))
         chart = WeeklyTimelineChartView(this)
-        activity.addView(chart, LinearLayout.LayoutParams(-1, dp(190)).apply { topMargin = dp(14) })
-        root.addView(activity); gap(root)
+        activity.addView(chart, LinearLayout.LayoutParams(-1, dp(185)).apply { topMargin = dp(14) })
+        root.addView(activity); gap(root, 14)
+
         performancePanel = panel(18)
         performancePanel.visibility = if (managerRole) View.VISIBLE else View.GONE
-        root.addView(performancePanel); gap(root)
+        root.addView(performancePanel); gap(root, 14)
+
         val gps = panel(18).apply { visibility = if (managerRole) View.GONE else View.VISIBLE }
         gps.background = OrbitBackdrop()
-        gpsTitle = label("Status lokasi", 14f, bold = true)
+        gpsTitle = label("Status lokasi", 14f, HelpdeskTheme.navy, bold = true)
         gpsSummary = label("", 12f, HelpdeskTheme.muted)
         gps.addView(gpsTitle); gap(gps, 6); gps.addView(gpsSummary)
         gps.setOnClickListener { showLocationHelp() }; gps.isFocusable = true
-        root.addView(gps); gap(root, 24)
+        root.addView(gps); gap(root, 20)
+
         val titleRow = row()
-        titleRow.addView(label("Tiket terbaru", 18f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
-        titleRow.addView(label("Lihat semua ↗", 12f, HelpdeskTheme.blue, true).apply {
-            setPadding(dp(8), dp(14), 0, dp(14))
+        titleRow.addView(label("Tiket terbaru", 17.5f, HelpdeskTheme.navy, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(label("Lihat semua", 12f, HelpdeskTheme.crimson, true).apply {
+            setPadding(dp(8), dp(10), 0, dp(10))
             setOnClickListener { ticketFilter = "active"; selectTab(1); renderTickets() }
             isFocusable = true
         })
@@ -332,16 +376,25 @@ class MainActivity : AppCompatActivity() {
         addScreen(scroll(root))
     }
     private fun buildTickets() {
-        val root = column(20)
-        root.addView(label(if (managerRole) "Tiket tim" else "Tiket kamu", 28f, bold = true))
+        val root = column(18)
+        root.addView(label(if (managerRole) "Tiket tim" else "Tiket kamu", 26f, HelpdeskTheme.navy, bold = true))
         ticketCount = label("Memuat penugasan...", 12f, HelpdeskTheme.muted)
-        root.addView(ticketCount); gap(root, 18)
+        root.addView(ticketCount); gap(root, 14)
+        val searchBox = row().apply {
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.surface, 99, HelpdeskTheme.border)
+            setPadding(dp(14), 0, dp(14), 0)
+        }
+        val searchIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_ln_search)
+            setColorFilter(HelpdeskTheme.muted)
+        }
+        searchBox.addView(searchIcon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
         searchInput = EditText(this).apply {
-            hint = "Cari nomor, judul, atau pelanggan"
+            hint = "Cari nomor, judul, atau pelanggan..."
             textSize = 13f
             setTextColor(HelpdeskTheme.text); setHintTextColor(HelpdeskTheme.muted)
-            background = HelpdeskTheme.shape(this@MainActivity, radius = 16)
-            setPadding(dp(16), 0, dp(16), 0)
+            background = null
+            setPadding(0, 0, 0, 0)
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT
             setText(query); contentDescription = "Cari tiket"
@@ -351,20 +404,21 @@ class MainActivity : AppCompatActivity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        root.addView(searchInput, LinearLayout.LayoutParams(-1, dp(50))); gap(root, 14)
+        searchBox.addView(searchInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(48))); gap(root, 12)
         val chips = row()
         listOf("active" to "Aktif", "working" to "Dikerjakan", "pending" to "Menunggu", "done" to "Selesai", "all" to "Semua").forEach { (key, name) ->
-            val chip = label(name, 11f).apply {
-                gravity = Gravity.CENTER; minHeight = dp(44)
-                setPadding(dp(15), 0, dp(15), 0)
+            val chip = label(name, 11.5f).apply {
+                gravity = Gravity.CENTER; minHeight = dp(38)
+                setPadding(dp(16), 0, dp(16), 0)
                 setOnClickListener { ticketFilter = key; renderTickets() }
                 isFocusable = true
             }
             filterLabels[key] = chip
-            chips.addView(chip, LinearLayout.LayoutParams(-2, dp(44)).apply { marginEnd = dp(7) })
+            chips.addView(chip, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
         }
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
-        gap(root, 16)
+        gap(root, 14)
         ticketEmpty = label("Belum ada tiket yang cocok.", 13f, HelpdeskTheme.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(32), 0, dp(24)) }
         root.addView(ticketEmpty)
         ticketsAdapter = TicketAdapter(this, { openTicket(it, if (it.status == "in_progress") 2 else 0, it.status in setOf("open", "assigned", "reopened")) }, { openTicket(it) }, { openTicket(it, 1) })
@@ -379,19 +433,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildChats() {
-        val root = column(20)
-        root.addView(label("Chat tim", 30f, bold = true))
-        roomStatus = label("Memuat grup tiket...", 12f, HelpdeskTheme.muted); root.addView(roomStatus); gap(root,18)
+        val root = column(18)
+        root.addView(label("Chat tim", 26f, HelpdeskTheme.navy, bold = true))
+        roomStatus = label("Memuat grup tiket...", 12f, HelpdeskTheme.muted); root.addView(roomStatus); gap(root, 14)
+        val searchBox = row().apply {
+            background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.surface, 99, HelpdeskTheme.border)
+            setPadding(dp(14), 0, dp(14), 0)
+        }
+        searchBox.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_ln_search)
+            setColorFilter(HelpdeskTheme.muted)
+        }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
         val search = EditText(this).apply {
-            hint = "Cari grup, tiket, atau pesan terakhir"; textSize = 13f; isSingleLine = true
+            hint = "Cari grup, tiket, atau pesan terakhir..."; textSize = 13f; isSingleLine = true
             setTextColor(HelpdeskTheme.text); setHintTextColor(HelpdeskTheme.muted)
-            background = HelpdeskTheme.shape(this@MainActivity,radius=18); setPadding(dp(16),0,dp(16),0)
+            background = null; setPadding(0, 0, 0, 0)
             addTextChangedListener(object:TextWatcher {
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { roomQuery=s.toString(); renderRooms() }
                 override fun afterTextChanged(s:Editable?) {}
             })
-        }; root.addView(search,LinearLayout.LayoutParams(-1,dp(52))); gap(root,18)
+        }
+        searchBox.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(48))); gap(root, 14)
         roomAdapter = ChatRoomAdapter { room -> startActivity(Intent(this,TeamChatActivity::class.java)
             .putExtra("ticket_id",room.ticketId).putExtra("ticket_number",room.ticketNumber).putExtra("title",room.title)) }
         roomList = RecyclerView(this).apply {
@@ -746,51 +810,62 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildAccount() {
-        val root = column(20)
-        root.addView(label("Akun kamu", 28f, bold = true)); gap(root, 24)
-        val identity = panel()
-        identity.background=OrbitBackdrop()
-        accountAvatar=AvatarView(this).apply { bind(session.userName.orEmpty(),session.userAvatar) }
-        identity.addView(accountAvatar,LinearLayout.LayoutParams(dp(58),dp(58))); gap(identity,16)
-        accountName=label(session.userName ?: "Tim",22f,bold=true); identity.addView(accountName)
-        accountEmail=label(session.userEmail.orEmpty(),13f,HelpdeskTheme.muted); identity.addView(accountEmail); gap(identity,10)
-        identity.addView(label(ProfileActivity.roleLabel(session.userRole)+" · v" + packageManager.getPackageInfo(packageName, 0).versionName, 11f, HelpdeskTheme.blue, true))
-        gap(identity,18); button(identity,"Edit profil  ↗") { profileLauncher.launch(Intent(this,ProfileActivity::class.java)) }
-        root.addView(identity); gap(root)
-        val tracking = panel()
-        tracking.addView(label("Lokasi & notifikasi", 17f, bold = true)); gap(tracking, 8)
-        accountGps = label("", 12f, HelpdeskTheme.muted); tracking.addView(accountGps); gap(tracking)
-        if (managerRole) button(tracking, "Buka live tracking tim") { selectTab(TAB_MAP) } else button(tracking, "Periksa izin lokasi") { showLocationHelp() }; gap(tracking, 10)
-        button(tracking, "Pengaturan notifikasi") { NotificationHelper.openNotificationSettings(this) }; gap(tracking, 10)
-        button(tracking, "Pengaturan baterai aplikasi") { safeOpen(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
-        root.addView(tracking); gap(root)
-        button(root, "Sinkronkan data sekarang") { refreshTickets(true) }; gap(root, 12)
+        val root = column(18)
+        root.addView(label("Akun kamu", 26f, HelpdeskTheme.navy, bold = true)); gap(root, 18)
+        val identity = panel(20)
+        identity.background = OrbitBackdrop()
+        accountAvatar = AvatarView(this).apply { bind(session.userName.orEmpty(), session.userAvatar) }
+        identity.addView(accountAvatar, LinearLayout.LayoutParams(dp(58), dp(58))); gap(identity, 14)
+        accountName = label(session.userName ?: "Tim", 21f, HelpdeskTheme.navy, bold = true); identity.addView(accountName)
+        accountEmail = label(session.userEmail.orEmpty(), 13f, HelpdeskTheme.muted); identity.addView(accountEmail); gap(identity, 10)
+        identity.addView(
+            HelpdeskTheme.pillBadge(
+                this,
+                ProfileActivity.roleLabel(session.userRole) + " · v" + packageManager.getPackageInfo(packageName, 0).versionName,
+                HelpdeskTheme.navy,
+                HelpdeskTheme.indigoPillBg,
+                Color.TRANSPARENT
+            )
+        )
+        gap(identity, 16); button(identity, "Edit profil  ↗") { profileLauncher.launch(Intent(this, ProfileActivity::class.java)) }
+        root.addView(identity); gap(root, 14)
+        val tracking = panel(18)
+        tracking.addView(label("Lokasi & notifikasi", 16f, HelpdeskTheme.navy, bold = true)); gap(tracking, 6)
+        accountGps = label("", 12f, HelpdeskTheme.muted); tracking.addView(accountGps); gap(tracking, 14)
+        if (managerRole) tracking.addView(HelpdeskTheme.neutralButton(this, "Buka live tracking tim") { selectTab(TAB_MAP) }, LinearLayout.LayoutParams(-1, dp(46)))
+        else tracking.addView(HelpdeskTheme.neutralButton(this, "Periksa izin lokasi") { showLocationHelp() }, LinearLayout.LayoutParams(-1, dp(46)))
+        gap(tracking, 8)
+        tracking.addView(HelpdeskTheme.neutralButton(this, "Pengaturan notifikasi") { NotificationHelper.openNotificationSettings(this) }, LinearLayout.LayoutParams(-1, dp(46)))
+        gap(tracking, 8)
+        tracking.addView(HelpdeskTheme.neutralButton(this, "Pengaturan baterai aplikasi") { safeOpen(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(tracking); gap(root, 14)
+        button(root, "Sinkronkan data sekarang") { refreshTickets(true) }; gap(root, 14)
         apkUpdateCard = panel(18)
-        apkUpdateStatusTitle = label("Pembaruan Aplikasi Android", 16f, bold = true)
+        apkUpdateStatusTitle = label("Pembaruan Aplikasi Android", 16f, HelpdeskTheme.navy, bold = true)
         apkUpdateStatusDesc = label("", 12f, HelpdeskTheme.muted)
         apkUpdateCard.addView(apkUpdateStatusTitle); gap(apkUpdateCard, 6)
         apkUpdateCard.addView(apkUpdateStatusDesc); gap(apkUpdateCard, 12)
         apkInstallNowButton = HelpdeskTheme.button(this, "Update Aplikasi Sekarang", true) {
             pendingApkRelease?.let { startApkInstallFlow(it) }
         }.apply { visibility = View.GONE }
-        apkUpdateCard.addView(apkInstallNowButton, LinearLayout.LayoutParams(-1, dp(48)))
+        apkUpdateCard.addView(apkInstallNowButton, LinearLayout.LayoutParams(-1, dp(46)))
         apkUpdateCard.addView(
-            HelpdeskTheme.button(this, "Periksa Pembaruan Aplikasi & Tampilan", false) {
+            HelpdeskTheme.neutralButton(this, "Periksa Pembaruan Aplikasi & Tampilan") {
                 deferredApkRevisionInSession = null
                 refreshMobileConfiguration(manual = true, force = true)
             },
             LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
         )
-        root.addView(apkUpdateCard); gap(root, 12)
+        root.addView(apkUpdateCard); gap(root, 14)
         val updatesPanel = panel(18)
-        updatesPanel.addView(label("Konfigurasi tampilan", 16f, bold = true)); gap(updatesPanel, 8)
+        updatesPanel.addView(label("Konfigurasi tampilan", 16f, HelpdeskTheme.navy, bold = true)); gap(updatesPanel, 6)
         configurationStatus = label("", 12f, HelpdeskTheme.muted)
         updatesPanel.addView(configurationStatus); gap(updatesPanel, 12)
-        button(updatesPanel, "Sinkronkan tampilan remote") { refreshMobileConfiguration(true) }
-        root.addView(updatesPanel); gap(root, 16)
+        updatesPanel.addView(HelpdeskTheme.neutralButton(this, "Sinkronkan tampilan remote") { refreshMobileConfiguration(true) }, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(updatesPanel); gap(root, 14)
         renderApkUpdatePanel()
-        button(root, "Buka helpdesk di browser") { safeOpen(Intent(Intent.ACTION_VIEW, Uri.parse(session.webUrl))) }; gap(root, 24)
-        button(root, "Keluar dari akun") { confirmLogout() }; gap(root, 24)
+        root.addView(HelpdeskTheme.neutralButton(this, "Buka helpdesk di browser") { safeOpen(Intent(Intent.ACTION_VIEW, Uri.parse(session.webUrl))) }, LinearLayout.LayoutParams(-1, dp(46))); gap(root, 10)
+        button(root, "Keluar dari akun", false) { confirmLogout() }; gap(root, 20)
         root.addView(label("Draf dan antrean offline disimpan per akun. GPS hanya aktif saat ada pekerjaan yang belum selesai.", 11f, HelpdeskTheme.muted))
         addScreen(scroll(root))
     }
@@ -850,13 +925,13 @@ class MainActivity : AppCompatActivity() {
             val active = i == activeTab
             navigation.getChildAt(i).background = HelpdeskTheme.shape(
                 this,
-                if (active) Color.argb(34, 37, 99, 235) else Color.TRANSPARENT,
+                if (active) Color.argb(26, 237, 2, 38) else Color.TRANSPARENT,
                 22,
-                if (active) Color.argb(56, 37, 99, 235) else Color.TRANSPARENT
+                if (active) Color.argb(60, 237, 2, 38) else Color.TRANSPARENT
             )
             navigation.getChildAt(i).isSelected = active
-            navIcons[i].setColorFilter(if (active) HelpdeskTheme.blue else HelpdeskTheme.muted)
-            navLabels[i].setTextColor(if (active) HelpdeskTheme.blue else HelpdeskTheme.muted)
+            navIcons[i].setColorFilter(if (active) HelpdeskTheme.crimson else HelpdeskTheme.muted)
+            navLabels[i].setTextColor(if (active) HelpdeskTheme.crimson else HelpdeskTheme.muted)
         }
         heading.text = listOf("HelpDesk", "Daftar tiket", "Cek redaman", "Chat tim", "Peta lapangan", "Pengaturan & Akun")[activeTab]
         swipe.isEnabled = activeTab != TAB_MAP
@@ -891,16 +966,35 @@ class MainActivity : AppCompatActivity() {
         chart.setData(keys.map { date -> allTickets.count { TicketAdapter.parseIsoDate(it.createdAt)?.let { created -> day.format(created) == day.format(date) } == true } }.toIntArray(),
             keys.map { SimpleDateFormat("EEE", Locale("id", "ID")).apply { timeZone = zone }.format(it) })
         homeRecent.removeAllViews()
-        if (hasData && active > 0) homeRecent.addView(label("$active tiket aktif menunggu penanganan", 14f, HelpdeskTheme.blue, bold = true).apply { setPadding(0, 0, 0, dp(12)); setOnClickListener { selectTab(1) } })
+        if (hasData && active > 0) homeRecent.addView(label("$active tiket aktif menunggu penanganan", 13.5f, HelpdeskTheme.crimson, bold = true).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { selectTab(1) } })
         val recent = allTickets.filter { !LocationPolicy.isFinished(it.status) }.take(mobileConfiguration.recentTicketLimit)
-        if (recent.isEmpty()) homeRecent.addView(label(if (hasData) "Tidak ada tiket aktif. Semua sudah tertangani." else "Tiket akan tampil setelah data berhasil dimuat.", 13f, HelpdeskTheme.muted))
-        recent.forEach { ticket ->
-            val card = panel(17)
-            card.addView(label("#" + ticket.ticketNumber + "  ·  " + NotificationHelper.formatStatusName(ticket.status), 10f, HelpdeskTheme.blue, true)); gap(card, 8)
-            card.addView(label(ticket.title, 14f, bold = true)); gap(card, 5)
-            card.addView(label(ticket.reporterName ?: "Pelanggan", 11f, HelpdeskTheme.muted))
-            card.isClickable = true; card.isFocusable = true; card.setOnClickListener { openTicket(ticket) }
-            homeRecent.addView(card); gap(homeRecent, 10)
+        if (recent.isEmpty()) {
+            homeRecent.addView(label(if (hasData) "Tidak ada tiket aktif. Semua sudah tertangani." else "Tiket akan tampil setelah data berhasil dimuat.", 13f, HelpdeskTheme.muted))
+        } else {
+            val grouped = panel(14)
+            recent.forEachIndexed { idx, ticket ->
+                val rowCard = column(12).apply {
+                    background = HelpdeskTheme.shape(this@MainActivity, HelpdeskTheme.subtleSurface, 16, Color.TRANSPARENT)
+                    isClickable = true; isFocusable = true; setOnClickListener { openTicket(ticket) }
+                    HelpdeskTheme.interactive(this)
+                }
+                val topRow = row()
+                topRow.addView(label("#" + ticket.ticketNumber, 11f, HelpdeskTheme.navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+                topRow.addView(HelpdeskTheme.pillBadge(this, NotificationHelper.formatStatusName(ticket.status), HelpdeskTheme.indigoPillText, HelpdeskTheme.indigoPillBg, Color.TRANSPARENT))
+                rowCard.addView(topRow)
+                gap(rowCard, 6)
+                rowCard.addView(label(ticket.title, 14f, HelpdeskTheme.text, bold = true))
+                gap(rowCard, 3)
+                rowCard.addView(label(ticket.reporterName ?: "Pelanggan", 11.5f, HelpdeskTheme.muted))
+                grouped.addView(rowCard)
+                if (idx < recent.size - 1) {
+                    grouped.addView(HelpdeskTheme.dashedDivider(this), LinearLayout.LayoutParams(-1, dp(2)).apply {
+                        topMargin = dp(10)
+                        bottomMargin = dp(10)
+                    })
+                }
+            }
+            homeRecent.addView(grouped)
         }
         renderStaffOverview()
         updateGpsUi(); updateSyncBanner(); renderTickets(); renderNotificationCount()
@@ -925,8 +1019,14 @@ class MainActivity : AppCompatActivity() {
         ticketEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         filterLabels.forEach { (key, chip) ->
             val active = key == ticketFilter
-            chip.background = HelpdeskTheme.shape(this, if (active) HelpdeskTheme.blue else HelpdeskTheme.surface, 24)
-            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.muted); chip.isSelected = active
+            chip.background = HelpdeskTheme.shape(
+                this,
+                if (active) HelpdeskTheme.navy else HelpdeskTheme.surface,
+                99,
+                if (active) HelpdeskTheme.navy else HelpdeskTheme.border
+            )
+            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.text)
+            chip.isSelected = active
         }
     }
 
@@ -1318,10 +1418,10 @@ class MainActivity : AppCompatActivity() {
         val release = pendingApkRelease
         val pendingCode = release?.optLong("versionCode") ?: 0L
         if (release != null && pendingCode > configurationAppVersion) {
-            apkUpdateCard.background = HelpdeskTheme.shape(this, Color.rgb(239, 246, 255), 22, HelpdeskTheme.blue)
+            apkUpdateCard.background = HelpdeskTheme.shape(this, HelpdeskTheme.crimsonSoft, 22, HelpdeskTheme.crimsonBorder)
             val nextVer = release.optString("versionName").take(24)
             apkUpdateStatusTitle.text = "Update Aplikasi Tersedia (v$nextVer)"
-            apkUpdateStatusTitle.setTextColor(Color.rgb(30, 64, 175))
+            apkUpdateStatusTitle.setTextColor(HelpdeskTheme.crimson)
             val notes = release.optString("releaseNotes").take(240).ifBlank { "Pembaruan fitur & perbaikan terbaru siap dipasang tanpa menghapus data." }
             apkUpdateStatusDesc.text = "Terpasang: v$installedName (Build $configurationAppVersion)\n$notes"
             apkInstallNowButton.visibility = View.VISIBLE
@@ -1406,8 +1506,16 @@ class MainActivity : AppCompatActivity() {
         val people = data.optJSONArray("performance") ?: org.json.JSONArray()
         for (i in 0 until minOf(people.length(), 8)) {
             val person = people.getJSONObject(i)
-            performancePanel.addView(label(person.optString("name"), 14f, bold = true))
-            performancePanel.addView(label(person.optInt("completed").toString() + " selesai · " + person.optInt("active") + " aktif · " + person.optInt("assigned") + " penugasan", 12f, HelpdeskTheme.muted)); gap(performancePanel, 14)
+            performancePanel.addView(label(person.optString("name"), 14f, HelpdeskTheme.navy, bold = true))
+            performancePanel.addView(label(person.optInt("completed").toString() + " selesai · " + person.optInt("active") + " aktif · " + person.optInt("assigned") + " penugasan", 12f, HelpdeskTheme.muted))
+            if (i < minOf(people.length(), 8) - 1) {
+                performancePanel.addView(HelpdeskTheme.dashedDivider(this), LinearLayout.LayoutParams(-1, dp(2)).apply {
+                    topMargin = dp(10)
+                    bottomMargin = dp(10)
+                })
+            } else {
+                gap(performancePanel, 12)
+            }
         }
         if (people.length() == 0) performancePanel.addView(label("Belum ada teknisi aktif.", 13f, HelpdeskTheme.muted))
         if (session.userRole != "owner") {

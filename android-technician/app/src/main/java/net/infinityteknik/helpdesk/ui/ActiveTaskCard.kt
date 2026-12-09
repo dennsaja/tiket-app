@@ -20,12 +20,15 @@ object ActiveTaskSelection {
 }
 
 class ActiveTaskCard(context: Context) : LinearLayout(context) {
-    private val ink = Color.rgb(9, 47, 53)
-    private val teal = Color.rgb(0, 110, 105)
-    private val muted = Color.rgb(87, 111, 111)
-    private val status = HelpdeskTheme.text(context, "", 11f, teal, true)
-    private val count = HelpdeskTheme.text(context, "", 11f, teal, true)
-    private val title = HelpdeskTheme.text(context, "", 21f, ink, true)
+    private val ink = HelpdeskTheme.navy
+    private val crimson = HelpdeskTheme.crimson
+    private val muted = HelpdeskTheme.muted
+    private val status = HelpdeskTheme.text(context, "", 11f, crimson, true)
+    private val count = HelpdeskTheme.text(context, "", 11f, Color.WHITE, true).apply {
+        background = HelpdeskTheme.shape(context, HelpdeskTheme.navy, 99, Color.TRANSPARENT)
+        setPadding(HelpdeskTheme.dp(context, 10), HelpdeskTheme.dp(context, 4), HelpdeskTheme.dp(context, 10), HelpdeskTheme.dp(context, 4))
+    }
+    private val title = HelpdeskTheme.text(context, "", 20f, HelpdeskTheme.text, true)
     private val description = HelpdeskTheme.text(context, "", 12f, muted)
     private val bumper = TechnicianBumperView(context)
     private var selectedTicket: TicketItem? = null
@@ -38,31 +41,30 @@ class ActiveTaskCard(context: Context) : LinearLayout(context) {
         visibility = GONE
         val padding = HelpdeskTheme.dp(context, 18)
         setPadding(padding, padding, padding, padding)
-        background = HelpdeskTheme.shape(context, Color.rgb(255, 249, 239), 26, Color.TRANSPARENT)
+        background = HelpdeskTheme.shape(context, HelpdeskTheme.surface, 24, HelpdeskTheme.crimsonBorder)
         clipToOutline = true
 
         val header = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         status.id = R.id.activeTaskStatus
         header.addView(status, LayoutParams(0, -2, 1f))
         count.apply {
-            setPadding(padding / 2, padding / 2, 0, padding / 2)
             setOnClickListener { onViewWorkingTickets?.invoke() }
             isFocusable = true
         }
         header.addView(count)
         addView(header)
         bumper.id = R.id.activeTaskBumper
-        addView(bumper, LayoutParams(-1, -2).apply { topMargin = HelpdeskTheme.dp(context, 4); bottomMargin = HelpdeskTheme.dp(context, 12) })
+        addView(bumper, LayoutParams(-1, -2).apply { topMargin = HelpdeskTheme.dp(context, 6); bottomMargin = HelpdeskTheme.dp(context, 12) })
         title.apply { id = R.id.activeTaskTitle; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
         addView(title)
         description.apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
         addView(description, LayoutParams(-1, -2).apply { topMargin = HelpdeskTheme.dp(context, 5) })
         val action = HelpdeskTheme.button(context, "Lanjutkan tugas  ↗", true) { selectedTicket?.let { onOpenTicket?.invoke(it) } }.apply {
             id = R.id.activeTaskContinue
-            backgroundTintList = ColorStateList.valueOf(ink)
+            backgroundTintList = ColorStateList.valueOf(crimson)
             setTextColor(Color.WHITE)
         }
-        addView(action, LayoutParams(-1, HelpdeskTheme.dp(context, 48)).apply { topMargin = HelpdeskTheme.dp(context, 16) })
+        addView(action, LayoutParams(-1, HelpdeskTheme.dp(context, 46)).apply { topMargin = HelpdeskTheme.dp(context, 16) })
     }
 
     fun bind(tickets: List<TicketItem>, role: String) {

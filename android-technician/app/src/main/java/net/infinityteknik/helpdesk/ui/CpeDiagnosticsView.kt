@@ -151,8 +151,8 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(HelpdeskTheme.text)
             setHintTextColor(HelpdeskTheme.webMuted)
-            background = HelpdeskTheme.shape(context, HelpdeskTheme.webTile, 10, HelpdeskTheme.webBorder)
-            setPadding(dp(12), 0, dp(12), 0)
+            background = HelpdeskTheme.shape(context, HelpdeskTheme.webTile, 99, HelpdeskTheme.webBorder)
+            setPadding(dp(16), 0, dp(16), 0)
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -368,7 +368,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         parent.addView(View(context), LinearLayout.LayoutParams(1, dp(size)))
     }
     private fun webPanel(padding: Int = 14) = HelpdeskTheme.column(context, padding).apply {
-        background = HelpdeskTheme.shape(context, HelpdeskTheme.webCard, 14, HelpdeskTheme.webBorder)
+        background = HelpdeskTheme.shape(context, HelpdeskTheme.webCard, 22, HelpdeskTheme.webBorder)
     }
     private fun webButton(label: String, primary: Boolean, onClick: () -> Unit) = MaterialButton(context).apply {
         text = label
@@ -379,11 +379,11 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         minHeight = dp(42)
         insetTop = 0
         insetBottom = 0
-        cornerRadius = dp(10)
-        setTextColor(if (primary) Color.WHITE else HelpdeskTheme.text)
-        backgroundTintList = ColorStateList.valueOf(if (primary) HelpdeskTheme.webBlue else HelpdeskTheme.webTile)
+        cornerRadius = dp(99)
+        setTextColor(if (primary) Color.WHITE else HelpdeskTheme.crimson)
+        backgroundTintList = ColorStateList.valueOf(if (primary) HelpdeskTheme.crimson else HelpdeskTheme.webCard)
         strokeWidth = if (primary) 0 else dp(1)
-        strokeColor = ColorStateList.valueOf(HelpdeskTheme.webBorder)
+        strokeColor = ColorStateList.valueOf(if (primary) Color.TRANSPARENT else HelpdeskTheme.crimson)
         setOnClickListener { onClick() }
         HelpdeskTheme.interactive(this)
     }
@@ -392,7 +392,9 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         sourceTabs.forEach { (key, pair) ->
             val (labelView, underline) = pair
             val active = key == currentSource
-            labelView.setTextColor(if (active) HelpdeskTheme.webBlueText else HelpdeskTheme.webMuted)
+            (labelView.parent as? View)?.setBackgroundColor(if (active) HelpdeskTheme.crimsonSoft else Color.TRANSPARENT)
+            labelView.setTextColor(if (active) HelpdeskTheme.crimson else HelpdeskTheme.webMuted)
+            underline.setBackgroundColor(HelpdeskTheme.crimson)
             underline.visibility = if (active) View.VISIBLE else View.INVISIBLE
         }
         if (currentSource == "olt") {
@@ -415,11 +417,11 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             val active = key == currentMode
             chip.background = HelpdeskTheme.shape(
                 context,
-                if (active) HelpdeskTheme.webBlue else HelpdeskTheme.webTile,
+                if (active) HelpdeskTheme.navy else HelpdeskTheme.webCard,
                 99,
-                if (active) HelpdeskTheme.webBlue else HelpdeskTheme.webBorder
+                if (active) HelpdeskTheme.navy else HelpdeskTheme.webBorder
             )
-            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.webMuted)
+            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.text)
             chip.typeface = Typeface.create(if (active) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
             chip.isSelected = active
         }
@@ -451,16 +453,16 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             chip.text = labels[key] ?: key
             val activeFill = when (key) {
                 "online" -> Color.rgb(5, 150, 105)
-                "offline" -> Color.rgb(220, 38, 38)
-                else -> HelpdeskTheme.webBlue
+                "offline" -> HelpdeskTheme.crimson
+                else -> HelpdeskTheme.navy
             }
             chip.background = HelpdeskTheme.shape(
                 context,
-                if (active) activeFill else HelpdeskTheme.webTile,
+                if (active) activeFill else HelpdeskTheme.webCard,
                 99,
                 if (active) activeFill else HelpdeskTheme.webBorder
             )
-            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.webMuted)
+            chip.setTextColor(if (active) Color.WHITE else HelpdeskTheme.text)
             chip.typeface = Typeface.create(if (active) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
             chip.isSelected = active
         }
@@ -649,9 +651,9 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 val devCard = HelpdeskTheme.column(context, 12).apply {
                     background = HelpdeskTheme.shape(
                         context,
-                        if (active) Color.rgb(239, 246, 255) else HelpdeskTheme.webCard,
-                        12,
-                        if (active) HelpdeskTheme.webBlue else HelpdeskTheme.webBorder
+                        if (active) HelpdeskTheme.crimsonSoft else HelpdeskTheme.webCard,
+                        16,
+                        if (active) HelpdeskTheme.crimson else HelpdeskTheme.webBorder
                     )
                     isClickable = true
                     isFocusable = true
@@ -783,11 +785,11 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             minHeight = dp(42)
             insetTop = 0
             insetBottom = 0
-            cornerRadius = dp(10)
-            setTextColor(HelpdeskTheme.webRed)
-            backgroundTintList = ColorStateList.valueOf(HelpdeskTheme.webRedBg)
+            cornerRadius = dp(99)
+            setTextColor(HelpdeskTheme.crimson)
+            backgroundTintList = ColorStateList.valueOf(HelpdeskTheme.crimsonSoft)
             strokeWidth = dp(1)
-            strokeColor = ColorStateList.valueOf(HelpdeskTheme.webRedBorder)
+            strokeColor = ColorStateList.valueOf(HelpdeskTheme.crimsonBorder)
             setOnClickListener { onRebootRequested?.invoke(selected) }
             HelpdeskTheme.interactive(this)
         }
@@ -971,9 +973,9 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 val editIfaceChip = HelpdeskTheme.pillBadge(
                     context,
                     "Edit",
-                    HelpdeskTheme.webBlueText,
-                    Color.rgb(239, 246, 255),
-                    Color.rgb(191, 219, 254)
+                    HelpdeskTheme.crimson,
+                    HelpdeskTheme.webCard,
+                    HelpdeskTheme.crimson
                 ).apply {
                     setOnClickListener { onEditWanRequested?.invoke(dev, iface) }
                 }
@@ -985,7 +987,7 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                     iface.vlanId?.let { "VLAN $it" }
                 ).joinToString(" · ").ifBlank { "Tanpa IP publik" }
                 sub.addView(HelpdeskTheme.mono(context, detail, 11f, HelpdeskTheme.webMuted))
-                container.addView(sub, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                container.addView(sub, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             }
         }
     }
@@ -1033,9 +1035,9 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
                 HelpdeskTheme.pillBadge(
                     context,
                     "Edit",
-                    HelpdeskTheme.webBlueText,
-                    Color.rgb(239, 246, 255),
-                    Color.rgb(191, 219, 254)
+                    HelpdeskTheme.crimson,
+                    HelpdeskTheme.webCard,
+                    HelpdeskTheme.crimson
                 ).apply {
                     setOnClickListener { onEditSsidRequested?.invoke(dev, wlan) }
                 },
@@ -1051,7 +1053,12 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
             ).joinToString(" · ")
             box.addView(HelpdeskTheme.mono(context, meta, 11f, HelpdeskTheme.webMuted))
             container.addView(box)
-            if (idx < dev.ssids.size - 1) gap(container, 8)
+            if (idx < dev.ssids.size - 1) {
+                container.addView(HelpdeskTheme.dashedDivider(context), LinearLayout.LayoutParams(-1, dp(2)).apply {
+                    topMargin = dp(8)
+                    bottomMargin = dp(8)
+                })
+            }
         }
     }
 
@@ -1118,14 +1125,14 @@ class CpeDiagnosticsView(context: Context) : ScrollView(context) {
         val payload = latestOltPayload
         if (payload == null || !payload.configured) {
             val infoBox = webPanel(16).apply {
-                background = HelpdeskTheme.shape(context, Color.rgb(239, 246, 255), 14, Color.rgb(191, 219, 254))
+                background = HelpdeskTheme.shape(context, HelpdeskTheme.indigoPillBg, 18, Color.TRANSPARENT)
             }
             infoBox.addView(
                 HelpdeskTheme.text(
                     context,
                     "Modul OLT SNMP Siap Digunakan",
                     13f,
-                    HelpdeskTheme.webBlueText,
+                    HelpdeskTheme.indigoPillText,
                     true
                 )
             )

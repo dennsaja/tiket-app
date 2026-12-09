@@ -13,25 +13,25 @@ class OrbitBackdrop : Drawable() {
             rect.bottom,
             rect.right,
             0f,
-            intArrayOf(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255)),
+            intArrayOf(Color.rgb(255, 255, 255), Color.rgb(255, 243, 245)),
             null,
             Shader.TileMode.CLAMP
         )
-        canvas.drawRoundRect(rect, 48f, 48f, paint)
+        canvas.drawRoundRect(rect, 56f, 56f, paint)
         paint.shader = null
         canvas.save()
-        val path = Path().apply { addRoundRect(rect, 48f, 48f, Path.Direction.CW) }
+        val path = Path().apply { addRoundRect(rect, 56f, 56f, Path.Direction.CW) }
         canvas.clipPath(path)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.4f
-        paint.color = Color.argb(24, 37, 99, 235)
+        paint.color = Color.argb(26, 237, 2, 38)
         for (i in 1..25) {
             val r = i * rect.width() / 20f
             canvas.drawCircle(rect.right + rect.width() * .1f, -rect.height() * .3f, r, paint)
         }
-        paint.color = Color.rgb(219, 234, 254)
+        paint.color = Color.rgb(252, 205, 213)
         paint.strokeWidth = 2f
-        canvas.drawRoundRect(rect, 48f, 48f, paint)
+        canvas.drawRoundRect(rect, 56f, 56f, paint)
         canvas.restore()
     }
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }

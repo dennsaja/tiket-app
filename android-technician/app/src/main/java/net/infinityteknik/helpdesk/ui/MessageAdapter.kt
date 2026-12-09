@@ -43,14 +43,14 @@ class MessageAdapter : ListAdapter<TicketMessage, MessageAdapter.Holder>(object 
             row.gravity = (if(own) Gravity.END else Gravity.START) or Gravity.BOTTOM
             avatar.visibility = if(own) View.GONE else View.VISIBLE
             avatar.bind(message.authorName ?: "Tim", message.authorAvatarUrl)
-            bubble.background = HelpdeskTheme.shape(context, if(own) HelpdeskTheme.blue else HelpdeskTheme.surface, 20, if(own) Color.TRANSPARENT else HelpdeskTheme.border)
+            bubble.background = HelpdeskTheme.shape(context, if(own) HelpdeskTheme.navy else HelpdeskTheme.surface, 20, if(own) Color.TRANSPARENT else HelpdeskTheme.border)
             author.visibility = if(own) View.GONE else View.VISIBLE
             author.text = (message.authorName ?: "Tim") + " · " + ProfileActivity.roleLabel(message.authorRole)
             text.text = message.content
             text.setTextColor(if (own) Color.WHITE else HelpdeskTheme.text)
-            text.setLinkTextColor(if (own) Color.WHITE else HelpdeskTheme.blue)
+            text.setLinkTextColor(if (own) Color.WHITE else HelpdeskTheme.crimson)
             text.maxWidth = (context.resources.displayMetrics.widthPixels * .7f).toInt()
-            time.setTextColor(if(own) Color.rgb(219, 234, 254) else HelpdeskTheme.muted)
+            time.setTextColor(if(own) Color.argb(200, 255, 255, 255) else HelpdeskTheme.muted)
             val parsed = TicketAdapter.parseIsoDate(message.createdAt)
             val zone = TimeZone.getTimeZone("Asia/Jakarta")
             time.text = parsed?.let { SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone }.format(it) }.orEmpty()

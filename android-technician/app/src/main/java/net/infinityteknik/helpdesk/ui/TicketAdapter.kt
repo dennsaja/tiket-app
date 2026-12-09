@@ -2,6 +2,7 @@ package net.infinityteknik.helpdesk.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.location.Location
 import android.net.Uri
 import android.view.LayoutInflater
@@ -106,14 +107,26 @@ class TicketAdapter(
         fun bind(ticket: TicketItem) {
             val session = SessionManager(context)
             number.text = "#" + ticket.ticketNumber + "  ·  " + ticket.priority.replaceFirstChar { it.uppercase() }
-            number.setTextColor(if (ticket.priority in setOf("critical", "high")) HelpdeskTheme.red else HelpdeskTheme.muted)
+            number.setTextColor(if (ticket.priority in setOf("critical", "high")) HelpdeskTheme.crimson else HelpdeskTheme.muted)
             status.text = NotificationHelper.formatStatusName(ticket.status)
-            status.setTextColor(when {
-                ticket.status in setOf("resolved", "closed") -> HelpdeskTheme.green
-                ticket.status in setOf("pending", "waiting_for_user", "waiting_for_third_party") -> HelpdeskTheme.amber
-                ticket.status == "cancelled" -> HelpdeskTheme.red
-                else -> HelpdeskTheme.blue
-            })
+            when {
+                ticket.status in setOf("resolved", "closed") -> {
+                    status.setTextColor(HelpdeskTheme.green)
+                    status.background = HelpdeskTheme.shape(context, HelpdeskTheme.webGreenBg, 99, HelpdeskTheme.webGreenBorder)
+                }
+                ticket.status in setOf("pending", "waiting_for_user", "waiting_for_third_party") -> {
+                    status.setTextColor(HelpdeskTheme.amber)
+                    status.background = HelpdeskTheme.shape(context, HelpdeskTheme.webAmberBg, 99, HelpdeskTheme.webAmberBorder)
+                }
+                ticket.status == "cancelled" -> {
+                    status.setTextColor(HelpdeskTheme.crimson)
+                    status.background = HelpdeskTheme.shape(context, HelpdeskTheme.crimsonSoft, 99, HelpdeskTheme.crimsonBorder)
+                }
+                else -> {
+                    status.setTextColor(HelpdeskTheme.indigoPillText)
+                    status.background = HelpdeskTheme.shape(context, HelpdeskTheme.indigoPillBg, 99, Color.TRANSPARENT)
+                }
+            }
             title.text = ticket.title
             customer.text = ticket.reporterName ?: "Pelanggan"
             address.text = ticket.reporterAddress?.takeIf { it.isNotBlank() } ?: "Alamat belum tersedia"

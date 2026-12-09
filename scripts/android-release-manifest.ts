@@ -16,7 +16,7 @@ async function main() {
     apiOrigin: sessionSource.match(/DEFAULT_SERVER_URL = "([^"]+)"/)?.[1],
     frontendOrigin: sessionSource.match(/DEFAULT_WEB_URL = "([^"]+)"/)?.[1],
     cdnOrigin: sessionSource.match(/DEFAULT_CDN_URL = "([^"]+)"/)?.[1],
-    releaseNotes: "v3.11.0: Tema terang (Light Mode) modern, bottom bar Liquid Glass mengambang dengan konten tembus ke bawah, icon profil di beranda, aksi Edit/Tambah WAN & SSID + Reboot ONU, serta dukungan kustomisasi icon aplikasi dari Console NOC.",
+    releaseNotes: "v3.12.0: Pembaruan tampilan Android bernuansa Crimson & Deep Navy modern dengan kartu Dark Obsidian Hero, tombol full-pill, pemisah dashed divider, dan konsistensi kontras tinggi di seluruh tab.",
   };
   await fs.writeFile("public/downloads/version.json", JSON.stringify(release, null, 2) + "\n");
   console.log(JSON.stringify(release));
